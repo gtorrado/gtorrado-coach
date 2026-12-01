@@ -62,7 +62,8 @@ export function CoachReviewBlock({ r }: { r: CoachReview }) {
     <div className="space-y-3">
       <p className="text-[17px] leading-snug" style={{ fontFamily: "var(--serif)" }}>{r.headline}</p>
       <Part title="What went well" items={r.went} dot="bg-good" />
-      <Part title="To work on" items={r.work} dot="bg-warn" />
+      <Part title="Where you stand" items={r.stand ?? []} dot="bg-[var(--muted)]" />
+      <Part title="What to improve" items={r.work} dot="bg-warn" />
       <Part title="What's next" items={r.next} dot="bg-accent" />
     </div>
   );

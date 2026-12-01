@@ -7,6 +7,7 @@ import { CoachReviewBlock } from "./day";
 import { Fold } from "./fold";
 import { NoteItem, type ReplyView } from "./notes";
 import { clock, hmsClock, perKm } from "./dash";
+import { preRunTips, whyPlanned } from "@/lib/run-coach";
 
 const pace = (s: number) => { const p = Math.round(s); return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`; };
 const mins = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : `${Math.round(s)} s`);
@@ -215,6 +216,7 @@ const dayShort = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("e
 export function WeekRunsCard({ d }: { d: RunningDash }) {
   return (
     <Fold title={`Week ${d.planWeek}`} preview={`${d.thisWeek.km} of ${d.thisWeek.plannedKm} km · ${d.thisWeek.done} of ${d.thisWeek.planned} runs done${d.thisWeek.missed.length ? ` · ${d.thisWeek.missed.length} missed` : ""}`}>
+      {d.weekShape && <p className="muted text-sm leading-relaxed">{d.weekShape}</p>}
       <ul className="space-y-1.5">
         {d.week.map((r) => {
           const today = r.date === d.today;
@@ -252,35 +254,16 @@ export function LastRunCard({ s, today, replies = [] }: { s: NonNullable<Running
   );
 }
 
-/** What to focus on for a session, by type. */
-function sessionTips(kind: string, easyLimit: string | null | undefined, km: number | null): string[] {
-  if (kind === "long") return [
-    "Conversational the whole way: you should be able to talk in full sentences.",
-    "A big-carb day before, breakfast 2-3 h before, then 60-90 g carbs an hour from about 45 min. Practise the gels you'll use at Cascais.",
-    "Even or slightly faster second half. Don't chase pace in the first 10 km.",
-  ];
-  if (["tempo", "intervals", "race"].includes(kind)) return [
-    "A full warm-up: the easy kilometres first, then a few strides.",
-    "Hit the target paces, don't beat them. Faster than planned costs you the next session.",
-    "Even reps are the skill: the last one should look like the first.",
-    "Sleep 7 h+ the night before and carbs at dinner.",
-  ];
-  return [
-    `Truly easy${easyLimit ? `: no faster than ${easyLimit}/km` : ""}, heart rate in zone 2. If in doubt, slower.`,
-    "Easy days are what let the key sessions land. Nothing to prove today.",
-    km && km >= 10 ? "Take water if it's warm. No fuel needed at this length." : "Keep it relaxed and short of breath only on hills.",
-  ];
-}
-
 export function SessionCard({ d, k, title, open = false, id }: { d: RunningDash; k: RunningDash["nextKey"]; title: string; open?: boolean; id?: string }) {
   if (!k) return null;
   const when = k.date === d.today ? "Today" : k.date === addDay(d.today) ? "Tomorrow" : `${dayShort(k.date)} ${shortDay(k.date)}`;
-  const tips = sessionTips(k.kind, k.easyPaceLimit, k.distanceKm);
+  const why = d.prediction || d.phase ? whyPlanned(k, d.plan, d.prediction?.paces ?? null, d.phase) : [];
+  const tips = preRunTips(k, d.today, d.ready);
   const all = (k.segments ?? []).filter((s) => s.km !== undefined || s.minutes !== undefined);
   // A single block with no pace ("23 km easy") only repeats the title: show the breakdown only when it adds something.
   const segs = all.length > 1 || all.some((s) => s.pace || s.reps) ? all : [];
   return (
-    <Fold id={id} open={open} title={title} right={when} preview={`${k.title} · tap for the tips`}>
+    <Fold id={id} open={open} title={title} right={when} preview={`${k.title} · why it's there and how to run it`}>
       <div className="font-semibold">{k.title}</div>
       {segs.length > 0 && (
         <ul className="space-y-1 rounded-xl bg-[var(--fill)] p-3 text-sm">
@@ -293,10 +276,19 @@ export function SessionCard({ d, k, title, open = false, id }: { d: RunningDash;
         </ul>
       )}
       {k.easyPaceLimit && k.kind !== "easy" && <p className="muted text-xs">Easy parts: no faster than {k.easyPaceLimit}/km.</p>}
+      {why.length > 0 && (
+        <div className="space-y-1">
+          <div className="eyebrow !text-[11px]">Why Runna planned it</div>
+          <div className="space-y-1.5 text-sm leading-relaxed">{why.map((t) => <p key={t}>{t}</p>)}</div>
+        </div>
+      )}
       {tips.length > 0 && (
-        <ul className="space-y-1.5 text-sm leading-relaxed">
-          {tips.map((t) => <li key={t} className="flex gap-2"><span className="bg-accent mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" />{t}</li>)}
-        </ul>
+        <div className="space-y-1">
+          <div className="eyebrow !text-[11px]">Before you run</div>
+          <ul className="space-y-1.5 text-sm leading-relaxed">
+            {tips.map((t) => <li key={t} className="flex gap-2"><span className="bg-accent mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" />{t}</li>)}
+          </ul>
+        </div>
       )}
     </Fold>
   );

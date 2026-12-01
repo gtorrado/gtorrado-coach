@@ -4,7 +4,8 @@ import type { ActivitySummary, DaySummary } from "./garmin";
 import type { Planned } from "./review";
 import { isQuality, repReview, warmupLap } from "./runna";
 
-export type CoachReview = { headline: string; went: string[]; work: string[]; next: string[] };
+/** went: what went well · stand: where this leaves you against the objective · work: what to improve · next: what's next */
+export type CoachReview = { headline: string; went: string[]; work: string[]; next: string[]; stand?: string[] };
 
 const GOAL = 241; // 4:01/km (sub-2:50 marathon pace) in seconds
 const sec = (p?: string | null) => { const m = p?.match(/(\d+):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -21,6 +22,11 @@ export function contextFrom(comments: string[]) {
     backpack: /back ?pack|rucksack|\bbag\b|commut/i.test(t),
     backpackKg: kg ? (kg[2] ? `${kg[1]}-${kg[2]}` : kg[1]) : null,
     hills: /hill|elevation|climb|incline|uphill/i.test(t),
+    heavyLegs: /heavy|tired|fatigue|dead legs|exhausted|sore legs|legs (?:felt|were) (?:bad|off)/i.test(t),
+    ill: /\b(sick|ill|cold|flu|fever|covid|virus)\b/i.test(t),
+    niggle: /\b(pain|injur|hurt|niggle|twinge)/i.test(t) ? (t.match(/\b(knee|calf|calves|achilles|shin|hamstring|foot|hip|ankle|glute|quad|back)/i)?.[1] ?? "") : null,
+    glitch: /\b(gps|glitch|strap|sensor|watch (?:was|went)|wrong)/i.test(t),
+    treadmill: /treadmill|indoor/i.test(t),
   };
 }
 
@@ -42,6 +48,11 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
   const te = num(a.aerobic_te), ante = num(a.anaerobic_te), load = num(a.training_load), cad = num(a.avg_cadence);
   const sleep = num(day?.sleep?.total_h), hrv = (day?.hrv?.status as string | undefined)?.toLowerCase(), ready = num(day?.training_readiness?.score);
   let headline = "";
+  // Garmin's zones are set from max heart rate, so a calm aerobic run at ~140 shows as zone 3. When GT's own effort rating
+  // or a flat heart rate over the run says it was aerobic, trust that over the zone split.
+  const rpe = num(a.rpe), dc = num(a.decoupling), z45share = (zmin[3] + zmin[4]) / ztot;
+  const calm = z45share < 0.05 && (a.avg_hr ?? 999) < 150 && ((rpe !== null && rpe <= 4) || (dc !== null && dc < 5));
+  const zoneNote = `Garmin puts much of it in zone 3, but your zones are set from max heart rate. ${[rpe !== null ? `You rated it ${rpe}/10` : null, dc !== null ? "your heart rate stayed steady" : null].filter(Boolean).join(" and ")}, so this was aerobic: the right effort.`;
 
   if (isQuality(kind) && kind !== "race") {
     const reps = repReview(plan?.segments ?? [], plan?.actual?.laps, a.steps);
@@ -83,13 +94,15 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
     headline = `Long run banked: ${a.distance_km?.toFixed(1)} km at ${a.avg_pace ?? "?"}.`;
     const easyShare = (zmin[0] + zmin[1]) / ztot;
     if (easyShare >= 0.7) went.push(`${Math.round(easyShare * 100)}% of it in zones 1-2. That's the right effort: time on feet at an aerobic pace is what builds marathon endurance.`);
+    else if (calm) went.push(zoneNote);
     else work.push(`Only ${Math.round(easyShare * 100)}% was in zones 1-2. Unless the plan had marathon-pace blocks, slow the long run down: the benefit comes from duration, not speed.`);
     if (p && p - GOAL > 0) went.push(`Average ${a.avg_pace}, ${p - GOAL} s/km slower than goal pace, which is right for a long run.`);
     if ((a.duration_min ?? 0) >= 90) work.push("Over 90 minutes: practise race fuelling every time (60-90 g carbs an hour from about 45 minutes in). Note what you used so it's dialled in for Cascais.");
   } else {
     const easyShare = (zmin[0] + zmin[1]) / ztot;
     const limit = sec(plan?.easyPaceLimit), p = sec(a.avg_pace);
-    if (easyShare >= 0.7) { headline = "A proper easy run. Exactly what was asked."; went.push(`${Math.round(easyShare * 100)}% in zones 1-2${a.avg_hr ? `, average HR ${Math.round(a.avg_hr)}` : ""}. Easy days done easy are what let the hard days be hard.`); }
+    if (easyShare < 0.7 && calm && !ctx.backpack) { headline = "A proper easy run. Exactly what was asked."; went.push(zoneNote); }
+    else if (easyShare >= 0.7) { headline = "A proper easy run. Exactly what was asked."; went.push(`${Math.round(easyShare * 100)}% in zones 1-2${a.avg_hr ? `, average HR ${Math.round(a.avg_hr)}` : ""}. Easy days done easy are what let the hard days be hard.`); }
     else if (ctx.backpack) {
       // GT said they ran it as a commute with a backpack: extra load lifts HR at the same pace, so the drift isn't a pacing error.
       headline = "An easy commute run, with a backpack on.";
@@ -109,6 +122,18 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
     const facts = [sleep !== null ? `${sleep.toFixed(1)} h sleep` : null, hrv ? `HRV ${hrv}` : null, ready !== null ? `readiness ${ready}` : null].filter(Boolean).join(", ");
     (ok ? went : work).push(ok ? `You came in recovered (${facts}), and it showed.` : `You started the day under-recovered (${facts}). Good that it got done; ${isQuality(kind) ? "on days like this it's fine to run the reps at the slow end of the range" : "on days like this keep the pace truly easy"}.`);
   }
+
+  // What GT told the coach about this run.
+  if (ctx.glitch) {
+    for (let i = work.length - 1; i >= 0; i--) if (/\d:\d\d|HR|heart|zone|reps went/.test(work[i])) work.splice(i, 1);
+    went.unshift("You flagged a watch or GPS glitch, so I haven't judged pace or heart rate on this one.");
+  }
+  if (ctx.treadmill) went.push("On a treadmill the watch's pace can be off by 5-10 s/km either way, so I read effort and heart rate more than pace. A 1% incline makes it closer to running outside.");
+  if (ctx.heavyLegs) work.push(isQuality(kind)
+    ? "You said your legs felt heavy. Some of that is the plan working: fatigue builds through a block. If it's still there after 2 easy days, or HRV dips, tell me and we'll make the next session lighter."
+    : "You said your legs felt heavy. Easy pace, extra sleep and carbs at every meal for the next 48 hours. If it lasts into the next key session, run it at the slow end of the ranges.");
+  if (ctx.ill) work.unshift("You mentioned feeling unwell. Symptoms only above the neck (runny nose): easy running is fine. Fever, chest or aches: rest until they're gone, and skip the next quality session. Fitness won't fade in a few days off.");
+  if (ctx.niggle !== null) work.unshift(`You flagged ${ctx.niggle ? `your ${ctx.niggle.toLowerCase()}` : "a niggle"}. If it changes how you run or gets worse during a run, stop. Easy runs only until it's gone for 2 days in a row; still there after 3 days, see a physio. Tell the Strength check-in too, so it stays off that area.`);
 
   // What's next: recovery from this one, then the next key session.
   if ((te ?? 0) >= 4 || (ante ?? 0) >= 3 || (load ?? 0) >= 250) next.push(`Big day${load ? ` (training load ${Math.round(load)})` : ""}${te ? `, aerobic effect ${te.toFixed(1)}` : ""}. Within an hour: about 1 g of carbs per kg and 25-30 g protein, then make the next 24-48 hours genuinely easy.`);

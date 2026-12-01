@@ -1,7 +1,7 @@
 import { CoachNotes, PredictionCard, Progress, Stat } from "@/components/dash";
 import { CascaisCard, FitnessCard, TuneUpCard, LastRunCard, SessionCard, PacesCard, WeekRunsCard } from "@/components/running-deep";
 import { PLAN_START } from "@/lib/dates";
-import { GOAL_PACE, getRunning, PLAN_WEEKS } from "@/lib/dash/running";
+import { getRunning, PLAN_WEEKS } from "@/lib/dash/running";
 import { lastSyncLabel } from "@/lib/dash/updated";
 import { syncCalendars } from "@/lib/calendar-sync";
 import { getSetting } from "@/lib/settings";
@@ -17,6 +17,8 @@ async function calendarBehind(runStartLocal: string | null): Promise<boolean> {
   return runStartLocal.replace(" ", "T") > local && Date.now() - synced > 10 * 60 * 1000;
 }
 import { weekdayShort } from "@/lib/weeks";
+import { RunObjectiveCard } from "@/components/run-objective";
+import { getRunObjective, tierStates } from "@/lib/run-objective";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ const rank = (r: { name: string }) => (r.name.includes("London") ? 0 : r.name.in
 
 export default async function Running({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const { open } = await searchParams;
-  let [d, updated] = await Promise.all([getRunning(), lastSyncLabel()]);
+  let [d, updated, objective] = await Promise.all([getRunning(), lastSyncLabel(), getRunObjective()]);
   // A run newer than the last Runna calendar sync: pull the calendar now (laps, completed flags) so the levers reflect it.
   if (await calendarBehind(d.lastRun?.start_local ?? null)) {
     const synced = await Promise.race([syncCalendars().then(() => true).catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]);
@@ -38,8 +40,11 @@ export default async function Running({ searchParams }: { searchParams: Promise<
     <div className="space-y-3 pb-6">
       <header>
         <h1 className="large-title">Running</h1>
-        <p className="muted text-sm">London 2027, sub-2:50 · goal pace {GOAL_PACE}/km</p>
       </header>
+
+      <RunObjectiveCard objective={objective} tiers={tierStates(d.prediction)} phase={d.phase}
+        forecast={d.prediction ? { mid: d.prediction.endMid, lo: d.prediction.end[0], hi: d.prediction.end[1] } : null}
+        checkpoint={d.prediction?.checkpoint && !d.prediction.checkpoint.result ? { target: d.prediction.checkpoint.target, daysToGo: d.races.find((r) => r.name.includes("Cascais"))?.daysToGo ?? null } : null} />
 
       <section className="card space-y-3">
         <Progress label="Runna plan" value={Math.min(d.planWeek, PLAN_WEEKS)} max={PLAN_WEEKS} right={`week ${d.planWeek} of ${PLAN_WEEKS}`} sub={`Started ${PLAN_START.slice(8)}/${PLAN_START.slice(5, 7)}`} />

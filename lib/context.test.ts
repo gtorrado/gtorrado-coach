@@ -8,7 +8,7 @@ const run = { id: 1, type: "running", name: "W5 Fri Easy Run", start_local: "202
 
 describe("comment context", () => {
   it("reads the backpack, its weight and the hill question", () => {
-    expect(contextFrom([GT])).toEqual({ backpack: true, backpackKg: "4-5", hills: true });
+    expect(contextFrom([GT])).toMatchObject({ backpack: true, backpackKg: "4-5", hills: true });
   });
   it("answers a backpack comment, and 'uphill' counts as hills", () => {
     expect(reconsider(GT).response).toMatch(/backpack/);

@@ -1,4 +1,5 @@
 /** Read-only access to the garmin-claude worker's tables (schema "garmin"). */
+import { decoupling } from "./run-coach";
 import { sql } from "@/db";
 
 export type DaySummary = {
@@ -28,6 +29,10 @@ export type ActivitySummary = {
   te_label?: string;
   description?: string;
   sets?: number;
+  /** Heart-rate drift against pace, first half to second, in % (steady runs only). */
+  decoupling?: number | null;
+  /** The effort GT rated on the watch after the run, 1-10. */
+  rpe?: number | null;
   /** The watch's workout steps (warm-up, each rep, rest, cool-down), when the run followed a structured workout. */
   steps?: WorkoutStep[] | null;
   [k: string]: unknown;
@@ -60,10 +65,12 @@ export async function withSteps(acts: ActivitySummary[]): Promise<ActivitySummar
   const ids = acts.filter((a) => /running/.test(a.type ?? "")).map((a) => a.id);
   if (!ids.length) return acts;
   const s = sql();
-  const rows = await s<{ id: number; laps: RawLap[] | null }[]>`
-    SELECT id, details->'_raw'->'splits'->'lapDTOs' AS laps FROM ${s(SCHEMA)}.activities WHERE id IN ${s(ids)}`.catch(() => []);
-  const by = new Map(rows.map((r) => [Number(r.id), workoutSteps(r.laps)]));
-  return acts.map((a) => (by.get(a.id) ? { ...a, steps: by.get(a.id) } : a));
+  const rows = await s<{ id: number; laps: RawLap[] | null; splits: Parameters<typeof decoupling>[0]; extra: Record<string, unknown> | null }[]>`
+    SELECT id, details->'_raw'->'splits'->'lapDTOs' AS laps, details->'laps' AS splits, details->'extra_metrics' AS extra
+    FROM ${s(SCHEMA)}.activities WHERE id IN ${s(ids)}`.catch(() => []);
+  // Also the run's heart-rate drift (from the 1 km laps) and the effort GT rated on the watch, for the coach's review.
+  const by = new Map(rows.map((r) => [Number(r.id), { steps: workoutSteps(r.laps), decoupling: decoupling(r.splits), rpe: typeof r.extra?.perceived_effort_rpe_1_10 === "number" ? r.extra.perceived_effort_rpe_1_10 : null }]));
+  return acts.map((a) => { const x = by.get(a.id); return x ? { ...a, ...(x.steps ? { steps: x.steps } : {}), decoupling: x.decoupling, rpe: x.rpe } : a; });
 }
 
 const SCHEMA = process.env.GARMIN_SCHEMA ?? "garmin";
