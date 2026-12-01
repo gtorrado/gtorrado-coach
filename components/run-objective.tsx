@@ -103,7 +103,7 @@ export function RunObjectiveCard({ objective, tiers, phase, forecast, checkpoint
             ))}
           </div>
           <p><span className="font-medium">Heart rate. </span><span className="muted">Threshold about {ATHLETE.lthr} bpm (from your all-out 5Ks), max about {ATHLETE.maxHr}. Easy running is anything under about {ATHLETE.easyCeil}. Garmin&apos;s zones come from max heart rate and call 138+ &quot;zone 3&quot;, so I judge your easy runs by the {ATHLETE.easyCeil} ceiling instead.</span></p>
-          <p><span className="font-medium">Injuries. </span><span className="muted">Two left ankle sprains this autumn (the mileage dips in the weeks of 5 Sep and 2 Nov), on top of older ones from football. Those dips were injury, not lost fitness. A sprain that repeats is the biggest threat to your block: a few minutes of single-leg balance most days cuts the risk of another by roughly a third to a half in studies. If it keeps feeling loose, a physio check is worth it.</span></p>
+          <p><span className="font-medium">Injuries. </span><span className="muted">Two left ankle sprains this autumn (the mileage dips in the weeks of 5 Sep and 2 Nov), on top of older ones from football. Those dips, and the careful build-backs after them, were injury caution, not lost fitness. A sprain that repeats is the biggest threat to your block: a few minutes of single-leg balance most days cuts the risk of another by roughly a third to a half in studies. If it keeps feeling loose, a physio check is worth it.</span></p>
         </div>
       </details>
       {!edit && objective.details && (

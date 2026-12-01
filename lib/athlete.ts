@@ -16,7 +16,7 @@ export const ATHLETE = {
     { label: "15K", time: "1:02:33", when: "Strava best effort" },
     { label: "Half", time: "1:28:00", when: "Nice, 27 Apr 2025" },
   ],
-  /** Two left ankle sprains this autumn (weeks of 5 Sep and 2 Nov 2026: the two mileage dips), plus older ones from football. Never scanned. */
+  /** Two left ankle sprains this autumn (weeks of 5 Sep and 2 Nov 2026: the two mileage dips), plus older ones from football. Never scanned. GT built back slowly after each on purpose. */
   injuries: { ankleSprains: ["2026-09-05", "2026-11-02"] },
 };
 
