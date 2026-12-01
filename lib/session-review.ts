@@ -104,7 +104,7 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
     const easyShare = (zmin[0] + zmin[1]) / ztot;
     const limit = sec(plan?.easyPaceLimit), p = sec(a.avg_pace);
     if (easyShare < 0.7 && calm && !ctx.backpack) { headline = "A proper easy run. Exactly what was asked."; went.push(zoneNote); }
-    else if (easyShare >= 0.7) { headline = "A proper easy run. Exactly what was asked."; went.push(`${Math.round(easyShare * 100)}% in zones 1-2${a.avg_hr ? `, average HR ${Math.round(a.avg_hr)}` : ""}. Easy days done easy are what let the hard days be hard.`); }
+    else if (easyShare >= 0.7) { headline = "A proper easy run. Exactly what was asked."; went.push(`${byHr ? `Average HR ${Math.round(a.avg_hr!)}, under your easy ceiling of about ${ATHLETE.easyCeil}` : `${Math.round(easyShare * 100)}% in zones 1-2${a.avg_hr ? `, average HR ${Math.round(a.avg_hr)}` : ""}`}. Easy days done easy are what let the hard days be hard.`); }
     else if (ctx.backpack) {
       // GT said they ran it as a commute with a backpack: extra load lifts HR at the same pace, so the drift isn't a pacing error.
       headline = "An easy commute run, with a backpack on.";
