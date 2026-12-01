@@ -1,5 +1,6 @@
 // A coach-style review of one run, written from the numbers: what went well, what to work on, what's next.
 // Rule-based for now; the same inputs can be handed to the AI coach once the API key is on.
+import { aerobicByHr, ATHLETE } from "./athlete";
 import type { ActivitySummary, DaySummary } from "./garmin";
 import type { Planned } from "./review";
 import { isQuality, repReview, warmupLap } from "./runna";
@@ -51,8 +52,9 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
   // Garmin's zones are set from max heart rate, so a calm aerobic run at ~140 shows as zone 3. When GT's own effort rating
   // or a flat heart rate over the run says it was aerobic, trust that over the zone split.
   const rpe = num(a.rpe), dc = num(a.decoupling), z45share = (zmin[3] + zmin[4]) / ztot;
-  const calm = z45share < 0.05 && (a.avg_hr ?? 999) < 150 && ((rpe !== null && rpe <= 4) || (dc !== null && dc < 5));
-  const zoneNote = `Garmin puts much of it in zone 3, but your zones are set from max heart rate. ${[rpe !== null ? `You rated it ${rpe}/10` : null, dc !== null ? "your heart rate stayed steady" : null].filter(Boolean).join(" and ")}, so this was aerobic: the right effort.`;
+  const byHr = aerobicByHr(a.avg_hr, z45share);
+  const calm = byHr === true || (byHr === null && z45share < 0.05 && ((rpe !== null && rpe <= 4) || (dc !== null && dc < 5)));
+  const zoneNote = `Average HR ${Math.round(a.avg_hr ?? 0)}, under your easy ceiling of about ${ATHLETE.easyCeil}${rpe !== null ? `, and you rated it ${rpe}/10` : ""}: aerobic, the right effort. (Garmin calls part of it zone 3 because its zones come from max heart rate; from your 5K races your threshold is about ${ATHLETE.lthr}.)`;
 
   if (isQuality(kind) && kind !== "race") {
     const reps = repReview(plan?.segments ?? [], plan?.actual?.laps, a.steps);
@@ -112,7 +114,7 @@ export function coachReview(a: ActivitySummary, plan: Planned | null, kind: stri
         : `On the route: Garmin logged ${hills.gain} m of climbing over ${a.distance_km?.toFixed(1)} km (about ${hills.perKm} m per km). That's hilly enough to lift heart rate on its own.`);
       work.push("On backpack commutes, run by feel and keep HR under about 140 rather than chasing zone 2. Do the zone 2 work on your runs without the bag.");
     }
-    else { headline = "This one drifted harder than an easy run should be."; if (ctx.hills && hills) went.push(`On the route: Garmin logged ${hills.gain} m of climbing over ${a.distance_km?.toFixed(1)} km (about ${hills.perKm} m per km), ${hills.flat ? "which is gentle and doesn't explain much of the HR" : "which is hilly enough to lift heart rate"}.`); work.push(`${Math.round((1 - easyShare) * 100)}% of the time was in zone 3 or above${a.avg_hr ? ` (average HR ${Math.round(a.avg_hr)})` : ""}. Slow down until the HR settles in zone 2, even if the pace looks slow: that's where the aerobic engine is built.`); }
+    else { headline = "This one drifted harder than an easy run should be."; if (ctx.hills && hills) went.push(`On the route: Garmin logged ${hills.gain} m of climbing over ${a.distance_km?.toFixed(1)} km (about ${hills.perKm} m per km), ${hills.flat ? "which is gentle and doesn't explain much of the HR" : "which is hilly enough to lift heart rate"}.`); work.push(`${Math.round((1 - easyShare) * 100)}% of the time was in zone 3 or above${a.avg_hr ? ` (average HR ${Math.round(a.avg_hr)})` : ""}. Slow down until the HR settles under about ${ATHLETE.easyCeil}, even if the pace looks slow: that's where the aerobic engine is built.`); }
     if (limit && p && p < limit) work.push(`Average ${a.avg_pace} was quicker than the ${plan!.easyPaceLimit} easy limit.`);
   }
 

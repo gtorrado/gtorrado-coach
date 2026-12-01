@@ -8,10 +8,13 @@ const easy: ActivitySummary = { id: 1, type: "running", name: "W4 Tue Easy Run -
 const plan = { date: "2026-11-17", kind: "easy", title: "12km Easy Run", distanceKm: 12, easyPaceLimit: "4:55" };
 
 describe("workoutNotes", () => {
-  it("praises the distance and flags an easy run done too hard", () => {
+  it("judges an easy run by GT's easy ceiling, not Garmin's max-HR zones", () => {
     const n = workoutNotes(easy, plan, "2026-11-17");
-    expect(n.map((x) => x.code)).toEqual(["wo-1-dist-ok", "wo-1-easy-hard"]);
-    expect(n[1].text).toContain("56% of the time in zone 3+");
+    expect(n.map((x) => x.code)).toEqual(["wo-1-dist-ok", "wo-1-easy-ok"]);
+    expect(n[1].text).toContain("average HR 138, under your easy ceiling of about 150");
+    const hard = workoutNotes({ ...easy, avg_hr: 156 }, plan, "2026-11-17");
+    expect(hard[1].code).toBe("wo-1-easy-hard");
+    expect(hard[1].text).toContain("above your easy ceiling");
   });
   it("comments on a hard long run and asks about fuelling", () => {
     const long: ActivitySummary = { id: 2, type: "running", name: "W4 Sat Long Run - 22km", start_local: "2026-11-21 10:52:01", distance_km: 22.01, avg_pace: "4:33/km", avg_hr: 166, duration_min: 100, aerobic_te: 5,

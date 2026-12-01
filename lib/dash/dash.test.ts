@@ -19,7 +19,7 @@ describe("buildRunning", () => {
   it("counts the week, flags a missed session and hard easy runs", () => {
     const acts = [
       run("2026-11-23", 12.25, "W5 Mon Tempo - Tempo 5km", 158),
-      run("2026-11-17", 12, "W4 Tue Easy Run", 138, { z1_min: 1, z2_min: 29, z3_min: 39, z4_min: 0, z5_min: 0 }),
+      run("2026-11-17", 12, "W4 Tue Easy Run", 156, { z1_min: 1, z2_min: 29, z3_min: 39, z4_min: 0, z5_min: 0 }),
       run("2026-11-21", 22, "W4 Sat Long Run", 166),
     ];
     const plan = [

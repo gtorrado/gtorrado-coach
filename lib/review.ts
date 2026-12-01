@@ -3,6 +3,7 @@
  * resting HR, Body Battery, supplements). Rule-based for now; each comment is an Insight with a stable
  * code so GT can reply to it and the chat can later rewrite it.
  */
+import { aerobicByHr, ATHLETE } from "./athlete";
 import { and, asc, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { addDays, londonDate } from "./dates";
@@ -82,8 +83,14 @@ export function workoutNotes(a: ActivitySummary, plan: Planned | null, date: str
   }
 
   if (kind === "easy") {
-    if (z && z.z3up > 0.3) {
-      out.push({ code: code("easy-hard"), level: "watch", text: `Too hard for an easy run: ${pct(z.z3up)} of the time in zone 3+${a.avg_hr ? ` (avg HR ${Math.round(a.avg_hr)})` : ""}. Easy days build the engine only if they're easy: next time slow down until HR stays in zone 2.` });
+    // Judged by heart rate against GT's easy ceiling (from threshold), not Garmin's max-HR zones.
+    const byHr = aerobicByHr(a.avg_hr, z?.z45 ?? 0);
+    if (byHr === true) {
+      out.push({ code: code("easy-ok"), level: "good", text: `Properly easy: average HR ${Math.round(a.avg_hr!)}, under your easy ceiling of about ${ATHLETE.easyCeil}. This is exactly how aerobic base gets built.` });
+    } else if (byHr === false) {
+      out.push({ code: code("easy-hard"), level: "watch", text: `Too hard for an easy run: average HR ${Math.round(a.avg_hr!)}, above your easy ceiling of about ${ATHLETE.easyCeil}. Easy days build the engine only if they're easy: next time slow down until HR settles under ${ATHLETE.easyCeil}.` });
+    } else if (z && z.z3up > 0.3) {
+      out.push({ code: code("easy-hard"), level: "watch", text: `Too hard for an easy run: ${pct(z.z3up)} of the time in zone 3+. Easy days build the engine only if they're easy: next time slow down until HR stays in zone 2.` });
     } else if (z) {
       out.push({ code: code("easy-ok"), level: "good", text: `Properly easy: ${pct(z.easy)} in zones 1-2${a.avg_hr ? `, avg HR ${Math.round(a.avg_hr)}` : ""}. This is exactly how aerobic base gets built.` });
     }

@@ -5,6 +5,7 @@ import type { ActivitySummary, DaySummary } from "./garmin";
 import { addDays, planWeek } from "./dates";
 import { isQuality, repReview } from "./runna";
 import { raceTime, workoutVdot, type Prediction } from "./predict";
+import { ATHLETE } from "./athlete";
 import { tierLine, tierStates, type RunPhase } from "./run-objective";
 
 export type Session = { date: string; kind: string; title: string; distanceKm: number | null; easyPaceLimit?: string | null; segments?: RunnaSegment[] | null; completed?: boolean;
@@ -115,7 +116,7 @@ export function preRunTips(s: Session, today: string, ready: Readiness | null): 
     if (main.rest) out.push(`Take the full ${main.rest.replace(" walking rest", " walk")} between reps. The rest is what lets the next rep be quality; cutting it turns a VO2 max session into a grind.`);
     out.push("Running quicker than target doesn't add fitness; it adds fatigue that costs you the next session.");
   } else {
-    out.push(`Truly easy: conversational, and you finish feeling you could do more.${s.easyPaceLimit ? ` ${s.easyPaceLimit}/km is a ceiling, not a target.` : ""} If heart rate keeps climbing at the same pace, slow down.`);
+    out.push(`Truly easy: conversational, and you finish feeling you could do more.${s.easyPaceLimit ? ` ${s.easyPaceLimit}/km is a ceiling, not a target.` : ""} Heart rate under about ${ATHLETE.easyCeil}; if it creeps above, slow down.`);
   }
   // Fuel before: GT always runs first thing, before work, with breakfast after.
   if (long && (mins >= 90 || hardKm(s) >= 5)) out.push(`Before: about ${Math.round(WEIGHT_KG * 1)} g of carbs 60-90 minutes before you set off (a bagel or 2 slices of toast with honey or jam, plus a banana), low in fat and fibre, with 500 ml of water. Set the alarm about 90 minutes early. If that's too early to eat, have half and a gel 15 minutes before.`);

@@ -10,6 +10,7 @@ import { byPriority, type Insight } from "../insights";
 import { describe, isQuality } from "../runna";
 import { runKind, workoutNotes } from "../review";
 import { coachReview, type CoachReview } from "../session-review";
+import { ATHLETE } from "../athlete";
 import { readinessOf, standAfter, weekShape, type Readiness } from "../run-coach";
 import { runPhaseOf, type RunPhase } from "../run-objective";
 import type { RunnaSegment } from "@/db/schema";
@@ -288,7 +289,12 @@ export function runningNotes(d: RunningDash): Insight[] {
   const recentEasy = d.weeks.slice(-2);
   const share = avg(recentEasy.map((w) => w.easyHardShare));
   const easyHr = avg(recentEasy.map((w) => w.easyHr));
-  if (share !== null) {
+  if (easyHr !== null) {
+    // Against GT's easy ceiling from threshold HR: Garmin's max-HR zones call most of GT's easy running zone 3.
+    out.push(easyHr > ATHLETE.easyCeil
+      ? { code: "run-easy-too-hard", level: "watch", text: `Easy runs averaged HR ${Math.round(easyHr)} over the last 2 weeks, above your easy ceiling of about ${ATHLETE.easyCeil}. Slow these down so the tempo and long runs land fresh.` }
+      : { code: "run-easy-ok", level: "good", text: `Easy runs are staying easy: average HR ${Math.round(easyHr)} over the last 2 weeks, under your ceiling of about ${ATHLETE.easyCeil}.` });
+  } else if (share !== null) {
     out.push(share > 0.3
       ? { code: "run-easy-too-hard", level: "watch", text: `${Math.round(share * 100)}% of your easy-run time in the last 2 weeks was zone 3 or higher${easyHr ? ` (avg HR ${Math.round(easyHr)})` : ""}. Slow these down so the tempo and long runs land fresh.` }
       : { code: "run-easy-ok", level: "good", text: `Easy runs are staying easy: ${Math.round((1 - share) * 100)}% of the time in zones 1-2.` });

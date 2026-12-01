@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ATHLETE } from "@/lib/athlete";
 import type { RunObjective, RunPhase, TierState } from "@/lib/run-objective";
 
 const hm = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
@@ -90,6 +91,21 @@ export function RunObjectiveCard({ objective, tiers, phase, forecast, checkpoint
           </ul>
         </details>
       )}
+      <details className="group">
+        <summary className="text-accent flex cursor-pointer list-none items-center gap-1 text-sm font-medium">What I know about you <span className="transition-transform group-open:rotate-90" aria-hidden>›</span></summary>
+        <div className="mt-2 space-y-2 text-sm leading-relaxed">
+          <div className="grid grid-cols-4 gap-1.5">
+            {ATHLETE.pbs.map((b) => (
+              <div key={b.label} className="rounded-xl bg-[var(--fill)] px-2 py-1.5">
+                <div className="muted text-[11px]">{b.label}</div>
+                <div className="font-semibold tabular-nums">{b.time}</div>
+              </div>
+            ))}
+          </div>
+          <p><span className="font-medium">Heart rate. </span><span className="muted">Threshold about {ATHLETE.lthr} bpm (from your all-out 5Ks), max about {ATHLETE.maxHr}. Easy running is anything under about {ATHLETE.easyCeil}. Garmin&apos;s zones come from max heart rate and call 138+ &quot;zone 3&quot;, so I judge your easy runs by the {ATHLETE.easyCeil} ceiling instead.</span></p>
+          <p><span className="font-medium">Injuries. </span><span className="muted">Two left ankle sprains this autumn (the mileage dips in the weeks of 5 Sep and 2 Nov), on top of older ones from football. Those dips were injury, not lost fitness. A sprain that repeats is the biggest threat to your block: a few minutes of single-leg balance most days cuts the risk of another by roughly a third to a half in studies. If it keeps feeling loose, a physio check is worth it.</span></p>
+        </div>
+      </details>
       {!edit && objective.details && (
         <details className="group">
           <summary className="muted flex cursor-pointer list-none items-center gap-1 text-xs">Details in your words <span className="transition-transform group-open:rotate-90" aria-hidden>›</span></summary>

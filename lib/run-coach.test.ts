@@ -64,7 +64,7 @@ describe("decoupling and the zone note", () => {
     const a = { id: 1, type: "running", name: "W5 Sat Long Run", start_local: "2026-11-28 10:53", distance_km: 23, duration_min: 131.7, avg_pace: "5:43/km", avg_hr: 140,
       hr_zones: { z1_min: 0.2, z2_min: 18, z3_min: 113.5, z4_min: 0, z5_min: 0 }, rpe: 3, decoupling: 3.6 };
     const r = coachReview(a, null, "long", null, [])!;
-    expect(r.went.join(" ")).toMatch(/zones are set from max heart rate.*3\/10/);
+    expect(r.went.join(" ")).toMatch(/Average HR 140, under your easy ceiling of about 150, and you rated it 3\/10/);
     expect(r.work.join(" ")).not.toMatch(/slow the long run down/);
   });
   it("listens to a niggle comment", () => {
