@@ -29,7 +29,8 @@ import { addDays } from "@/lib/dates";
 import { getFeatures } from "@/lib/features";
 import { getStrengthPlan } from "@/lib/strength-plan";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
-import { FooterLinks, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
+import { FooterLinks, HeadsUpCard, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
+import { headsUpCards } from "@/lib/headsup/load";
 
 export const dynamic = "force-dynamic";
 // Room for the Google Calendar sync that runs after the page is sent.
@@ -104,13 +105,17 @@ export default async function Today() {
     tomorrowRun: t.tomorrow.runs[0] ? { title: t.tomorrow.runs[0].title, kind: t.tomorrow.runs[0].kind, km: t.tomorrow.runs[0].distanceKm } : null,
   });
   const strip = weekStrip(t.date, (plan?.preview ?? []).map((d) => ({ date: d.date, run: d.run, gym: d.title, gymDone: Boolean(d.done), runDone: d.date === t.date ? Boolean(run?.completed) : false })), t.trips);
-  // Heads-up slot (step 4 adds the rules table): at most 2, most important first.
-  const heads: React.ReactNode[] = [
-    recCard ? <RecoveryWeekCard key="rec" {...recCard} /> : null,
-    ...(loops ? loops.travel.filter((p) => p.trip.date <= addDays(t.date, 1)).map((p) => <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} />) : []),
-    reds?.last?.verdict.raise && reds.last.date >= addDays(t.date, -7) ? <RedsRaiseCard key="reds" text={reds.last.verdict.text} flags={reds.last.flags} doctor={reds.last.verdict.doctor} /> : null,
-    bloods ? <BloodsCard key="bloods" {...bloods} /> : null,
-  ].filter(Boolean).slice(0, 2);
+  // Heads-up slot: the rules table (lib/headsup/rules.ts) plus recovery, travel, RED-S and bloods. At most 2, most important first.
+  const rules = await headsUpCards(t.date, hour, plan).catch(() => []);
+  const slot: { p: number; node: React.ReactNode }[] = [
+    ...(recCard ? [{ p: 0, node: <RecoveryWeekCard key="rec" {...recCard} /> }] : []),
+    ...(loops ? loops.travel.filter((p) => p.trip.date <= addDays(t.date, 1)).map((p) => ({ p: 1, node: <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} /> })) : []),
+    ...(reds?.last?.verdict.raise && reds.last.date >= addDays(t.date, -7) ? [{ p: 1, node: <RedsRaiseCard key="reds" text={reds.last.verdict.text} flags={reds.last.flags} doctor={reds.last.verdict.doctor} /> }] : []),
+    ...(bloods ? [{ p: 3, node: <BloodsCard key="bloods" {...bloods} /> }] : []),
+    // The bloods card above has Done and Change date, so the rule's own bloods card isn't needed with it.
+    ...rules.filter((h) => !(bloods && h.id === "bloods")).map((h) => ({ p: h.priority, node: <HeadsUpCard key={h.id} h={h} /> })),
+  ];
+  const heads = slot.sort((x, y) => x.p - y.p).slice(0, 2).map((x) => x.node);
   return (
     <div className="space-y-3 pb-6">
       <header className="flex items-center justify-between">

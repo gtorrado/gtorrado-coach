@@ -21,7 +21,8 @@ import { HiddenFeatures } from "@/components/hidden-features";
 import { DEFAULT_FEATURES, FEATURES } from "@/lib/features";
 import { DoneSheetPreview } from "@/components/done-sheet-preview";
 import { BriefingSwitch } from "@/components/briefing-switch";
-import { FooterLinks, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
+import { FooterLinks, HeadsUpCard, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
+import { headsUps, type HeadsUpCtx } from "@/lib/headsup/rules";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
 import { briefingPush } from "@/lib/notify";
 import { SupplementChecklist } from "@/components/supplements";
@@ -71,6 +72,40 @@ export default function Demo() {
             <section className="card !py-3"><SupplementChecklist date="2026-12-07" taken={["creatine"]} /></section>
             <FooterLinks date="2026-12-07" />
             <div id="v3-long"><TrainingCardView c={long} verdict={null} /></div>
+          </>);
+        })()}
+      </div>
+      <div id="v3-step4" className="space-y-3">
+        {(() => {
+          // Wed 9 Dec, 18:30: Lower tonight, Friday's long run has marathon-pace blocks; two short nights; dinner out.
+          const run = (p: Partial<HeadsUpCtx["runs"][number]>) => ({ date: "2026-12-09", title: "W7 Easy Run", kind: "easy", km: 10, easyPaceLimit: "4:55", paceWork: false, done: false, avgPace: null, repsFast: 0, repsTotal: 0, backpack: false, ...p });
+          const ctx: HeadsUpCtx = {
+            date: "2026-12-09", hour: 18,
+            runs: [run({ date: "2026-12-07", title: "W7 Mon Intervals - K200s", kind: "intervals", done: true, repsFast: 9, repsTotal: 12 }),
+              run({ date: "2026-12-08", title: "W7 Tue Easy Run", done: true, avgPace: "4:41" }), run({ date: "2026-12-09", title: "W7 Wed Easy Run", done: true, avgPace: "4:44" }),
+              run({ date: "2026-12-10", title: "W7 Thu Tempo - Over and Unders", kind: "tempo", km: 12 }),
+              run({ date: "2026-12-11", title: "W7 Fri Long Run - 25km with MP blocks", kind: "long", km: 25, paceWork: true })],
+            garminRuns: [{ date: "2026-12-07", km: 12 }, { date: "2026-12-08", km: 10 }, { date: "2026-12-09", km: 10 }],
+            gym: [{ date: "2026-12-09", title: "Lower", legs: true, heavy: true, done: false }],
+            todayGym: { capped: ["Hip thrust"], shortAt30: null }, primerLog: [{ date: "2026-12-04", primer: false }, { date: "2026-12-02", primer: false }],
+            sleepH: [5.4, 5.7], events: [{ date: "2026-12-09", title: "Dinner at Ana's", startMin: 20 * 60 }], races: [], raceShoe: { name: "Adios Pro 4", km: 0 }, bloodsDue: "2026-12-14", weightTrend: { pctPerWeek: -0.7 },
+          };
+          const all = headsUps(ctx).map((h) => ({ ...h, proposal: h.action?.proposal ? { id: 902, type: h.action.proposal.type, date: "2026-12-09", dedupeKey: `demo:${h.id}`, title: `${h.action.proposal.from} → ${h.action.proposal.to}`, body: h.title, payload: { from: h.action.proposal.from, to: h.action.proposal.to, target: h.action.proposal.to }, status: "pending", runnaDone: false } : null }));
+          const m = demoRecoveryMetrics();
+          const nums = recoveryNums(m), v = recoveryVerdict(nums, []);
+          const card = trainingCard({ hour: 18, week: 7, recoveryWeek: false, run: null, gym: { title: "Lower", done: false, why: "Legs on an easy day, 48 h before Friday's long run." },
+            tomorrowRun: { title: "W7 Thu Tempo - Over and Unders", kind: "tempo", km: 12 } });
+          return (<>
+            <div id="v3-h-today" className="space-y-3">
+              <header><p className="eyebrow">Wednesday 9 Dec · Week 7 of 26</p><h1 className="greeting mt-0.5 !text-[26px]">Good evening, GT</h1></header>
+              <RecoveryLine v={v} nums={nums} why={recoveryWhy(nums, [], v)} />
+              {all.slice(0, 2).map((h) => <HeadsUpCard key={h.id} h={h} />)}
+              <TrainingCardView c={card} verdict={null} />
+            </div>
+            <div id="v3-h-all" className="space-y-3">
+              <p className="eyebrow">Every card that fired, in order (Today shows the first 2)</p>
+              {all.map((h) => <HeadsUpCard key={h.id} h={h} />)}
+            </div>
           </>);
         })()}
       </div>

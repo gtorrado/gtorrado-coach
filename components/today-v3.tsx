@@ -167,3 +167,36 @@ export function FooterLinks({ date }: { date: string }) {
     </section>
   );
 }
+
+const AREA = { training: "Heads-up · training", strength: "Heads-up · strength", fuel: "Heads-up · fuel & recovery", race: "Heads-up · race", travel: "Heads-up · travel" } as const;
+
+/** v3 step 4: a heads-up that catches a mistake before it happens. One line, a Why?, and at most one button. */
+export function HeadsUpCard({ h }: { h: import("@/lib/headsup/load").HeadsUpView }) {
+  const router = useRouter();
+  const p = h.proposal;
+  const [status, setStatus] = useState(p?.status ?? "pending");
+  const [busy, setBusy] = useState(false);
+  async function accept() {
+    if (!p) return;
+    setBusy(true);
+    const r = await fetch(`/api/proposals/${p.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "accept" }) }).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => null) : null;
+    setBusy(false);
+    if (d?.proposal) { setStatus(d.proposal.status); router.refresh(); }
+  }
+  const done = p && status !== "pending";
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="card space-y-1.5" data-headsup={h.id}>
+      <div className="eyebrow !text-accent !text-[11px]">{AREA[h.area]}</div>
+      <p className="font-medium leading-snug">{h.title}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {h.action?.href && <Link href={h.action.href} className="text-accent text-xs font-medium">{h.action.label} ›</Link>}
+        {p && !done && <button type="button" disabled={busy} onClick={accept} className="bg-accent rounded-full px-3 py-1 text-xs font-medium text-white disabled:opacity-60">{h.action!.label}</button>}
+        {done && <span className="text-good text-xs font-medium">{status === "declined" ? "Kept as planned" : `Done: ${String(p.payload.to)}`}{p.type === "swap-run" && status !== "declined" ? ". Change it in Runna too." : ""}</span>}
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-accent text-xs font-medium">{open ? "Hide" : "Why?"}</button>
+      </div>
+      {open && <ul className="muted space-y-1 text-xs leading-relaxed">{h.why.map((l) => <li key={l}>{l}</li>)}</ul>}
+    </section>
+  );
+}
