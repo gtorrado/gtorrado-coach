@@ -3,7 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 /**
- * U8: registers the service worker, refreshes the page when the worker has a newer copy than the one shown,
+ * U8: registers the service worker, refreshes the page when the worker has a newer copy than the one shown or the
+ * app comes back to the front after more than a minute,
  * shows an "Offline" strip, and keeps the app-icon badge in step (a check-in or proposal waiting).
  */
 export function ServiceWorker() {
@@ -22,6 +23,23 @@ export function ServiceWorker() {
     navigator.serviceWorker.addEventListener("message", onMsg);
     return () => navigator.serviceWorker.removeEventListener("message", onMsg);
   }, [router]);
+
+  // Fresh data whenever the app is opened. On iPhone a home-screen app often comes back from the background without
+  // reloading, so the page on screen can be hours old (a session done since then wouldn't show). And a cold open is
+  // served from the worker's saved copy, whose "fresh copy" message can arrive before the page is listening.
+  useEffect(() => {
+    if (path.startsWith("/login")) return;
+    if (navigator.serviceWorker?.controller) start(() => router.refresh());
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 60_000 && navigator.onLine) start(() => router.refresh());
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+    // Once per app open, not per tab change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const set = () => setOffline(!navigator.onLine);
