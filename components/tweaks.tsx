@@ -33,14 +33,45 @@ export function Changed({ t, onUndone }: { t: TweakView; onUndone?: () => void }
   );
 }
 
-/** Today: tweaks from the last 24 h. */
+/** One line for a change: the week's moves themselves (not "Strength week … changed"), else the title. */
+export function oneLine(t: Pick<TweakView, "kind" | "title" | "lines">): string {
+  if (t.kind !== "gym-week" || !t.lines.length) return t.title;
+  const d = (x: string) => x.slice(0, 3);
+  return t.lines.map((l) => l.replace(/\.$/, "")
+    .replace(/^(.+) moves from (\w+) to (\w+)$/, (_, a, b, c) => `${a}: ${d(b)} → ${d(c)}`)
+    .replace(/^(\w+) becomes (.+) \(was (.+)\)$/, (_, a, b, c) => `${d(a)}: ${c} → ${b}`)
+    .replace(/^(.+) on (\w+) comes out of the plan$/, (_, a, b) => `${a} on ${d(b)} dropped`)
+    .replace(/^(.+) added on (\w+)$/, (_, a, b) => `${a} added on ${d(b)}`)).join(" · ");
+}
+
+function ChangeLine({ t }: { t: TweakView }) {
+  const router = useRouter();
+  const [status, setStatus] = useState(t.status);
+  const [busy, setBusy] = useState(false);
+  async function undo() {
+    setBusy(true);
+    const d = await send({ action: "undo", id: t.id });
+    setBusy(false);
+    if (d?.tweak) { setStatus(d.tweak.status); router.refresh(); }
+  }
+  const text = oneLine(t);
+  return (
+    <li className="flex items-center justify-between gap-3 py-2">
+      <span className={`min-w-0 truncate text-sm ${status === "undone" ? "muted line-through" : ""}`} title={text}>{text}</span>
+      {status === "undone" ? <span className="muted shrink-0 text-xs">Undone</span>
+        : t.undo && <button type="button" disabled={busy} onClick={undo} className="text-accent shrink-0 px-2 py-1 text-sm font-medium">Undo</button>}
+    </li>
+  );
+}
+
+/** Today: changes from the last 24 h, one line each, with Undo. The detail is in Settings → Tweak history. */
 export function ChangesCard({ tweaks }: { tweaks: TweakView[] }) {
   const live = tweaks.filter((t) => t.status === "active");
   if (!live.length) return null;
   return (
-    <section className="card space-y-3">
+    <section className="card !py-3">
       <div className="eyebrow !text-[11px]">What changed</div>
-      {live.map((t) => <div key={t.id} className="border-t line pt-2.5 first:border-0 first:pt-0"><Changed t={t} /></div>)}
+      <ul className="divide-y divide-[var(--line)]">{live.map((t) => <ChangeLine key={t.id} t={t} />)}</ul>
     </section>
   );
 }
