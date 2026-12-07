@@ -20,6 +20,8 @@ import { RunReview } from "@/components/run-review";
 import { HiddenFeatures } from "@/components/hidden-features";
 import { DEFAULT_FEATURES, FEATURES } from "@/lib/features";
 import { DoneSheetPreview } from "@/components/done-sheet-preview";
+import { BriefingSwitch } from "@/components/briefing-switch";
+import { briefingPush } from "@/lib/notify";
 import { SupplementChecklist } from "@/components/supplements";
 import { DEFAULT_TARGETS } from "@/lib/targets";
 import { bloodsCard, DEFAULT_BLOODS } from "@/lib/food/season-food";
@@ -43,6 +45,25 @@ export default function Demo() {
         <h1 className="large-title">Demo</h1>
         <p className="muted text-sm">Fixture data: GT&apos;s logs to 30 Nov, Wed 2 Dec</p>
       </header>
+      <div id="v3-step2" className="space-y-3">
+        <section className="card space-y-2" id="v3-notify">
+          <h2 className="font-semibold">Notifications</h2>
+          <p className="text-sm">Notifications are on.</p>
+          <BriefingSwitch initial wake="06:05" />
+          <p className="muted text-xs">Besides the briefing, Claudio only pushes when you need to choose (a readiness swap, a clash, a niggle, race week): at most one a day, unless it&apos;s about pain or a race.</p>
+          <p className="muted text-xs">Today: briefing at 06:16</p>
+        </section>
+        <section className="card space-y-3" id="v3-pushes">
+          <div className="eyebrow">What the pushes look like</div>
+          {[{ when: "06:16", ...briefingPush("Recovered: go for it, controlled.\nHRV and resting HR are normal.\nToday: W7 Mon Intervals - K200s. Quality day: 480-560 g carbs.") },
+            { when: "18:40", title: "800m Repeats → 10 km easy", body: "HRV has been low for 3 days. Tap to accept, tweak or decline." }].map((p) => (
+            <div key={p.when} className="rounded-2xl bg-[var(--card)] p-3 shadow-sm">
+              <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 font-semibold"><img src="/icons/claudio-192.png" alt="" className="h-4 w-4 rounded" />{p.title}</span><span className="muted">{p.when}</span></div>
+              <p className="mt-1 whitespace-pre-line text-sm">{p.body}</p>
+            </div>
+          ))}
+        </section>
+      </div>
       <div id="v3-step1" className="space-y-3">
         <section className="card space-y-2">
           <div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Today · 07:33</span></div>

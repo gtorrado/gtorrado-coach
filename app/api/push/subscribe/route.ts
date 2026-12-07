@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "bad subscription" }, { status: 400 });
   const row = { ...parsed.data, userAgent: req.headers.get("user-agent") };
   await db().insert(schema.pushSubscriptions).values(row).onConflictDoUpdate({ target: schema.pushSubscriptions.endpoint, set: row });
-  if (body.test) await pushAll({ title: "Notifications are on", body: "Your morning briefing will arrive here at 06:30.", url: "/" });
+  if (body.test) await pushAll({ title: "Notifications are on", body: "Your morning briefing will arrive here when you wake.", url: "/" });
   return NextResponse.json({ ok: true });
 }
 

@@ -315,3 +315,17 @@ export const sweatTests = app.table("sweat_tests", {
   rateLph: doublePrecision("rate_lph").notNull(),
   createdAt: created(),
 });
+
+/** v3: every push sent (the morning briefing and decision cards), for the one-a-day cap and Settings. */
+export const pushLog = app.table("push_log", {
+  id: serial("id").primaryKey(),
+  date: date("date").notNull(), // GT's local day the push counts against
+  kind: text("kind").notNull(), // briefing | decision
+  ref: text("ref"), // the proposal id for a decision push
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  url: text("url").notNull(),
+  urgent: boolean("urgent").notNull().default(false), // pain or race: outside the daily cap
+  sent: integer("sent").notNull().default(0), // devices it reached
+  createdAt: created(),
+}, (t) => [index("push_log_date").on(t.date)]);

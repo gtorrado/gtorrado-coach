@@ -55,7 +55,7 @@ export function ProposalCard({ p, bare = false }: { p: ProposalView; bare?: bool
       ) : (
         <div className={`mt-3 grid gap-2 ${editLabel ? "grid-cols-3" : "grid-cols-2"}`}>
           <button type="button" disabled={busy} onClick={() => send({ action: "accept" })} className="bg-accent rounded-full py-2 text-sm font-medium text-white">Accept</button>
-          {editLabel && <button type="button" disabled={busy} onClick={() => setEditing(true)} className="rounded-full border line py-2 text-sm font-medium">Edit</button>}
+          {editLabel && <button type="button" disabled={busy} onClick={() => setEditing(true)} className="rounded-full border line py-2 text-sm font-medium">Tweak</button>}
           <button type="button" disabled={busy} onClick={() => send({ action: "decline" })} className="rounded-full border line py-2 text-sm font-medium">Decline</button>
         </div>
       )}

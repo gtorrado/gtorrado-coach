@@ -14,6 +14,9 @@ import { getStrengthPlan } from "@/lib/strength-plan";
 import { defaultSession, toExercise } from "@/lib/strength-templates";
 import { LoopSettingsForm } from "@/components/loop-settings";
 import { HiddenFeatures } from "@/components/hidden-features";
+import { BriefingSwitch } from "@/components/briefing-switch";
+import { briefingPushOn, pushesOn } from "@/lib/notify-run";
+import { clock } from "@/lib/metrics/defs";
 import { FEATURES, getFeatures } from "@/lib/features";
 import { loopSettings, shoes } from "@/lib/loops/load";
 import { getMetrics } from "@/lib/metrics";
@@ -30,6 +33,7 @@ export default async function Settings() {
   const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
   const mondays = Array.from({ length: 10 }, (_, i) => addDays(monday, 7 * i));
   const [loops, shoeList, metrics, features] = await Promise.all([loopSettings(), shoes(today).catch(() => []), getMetrics(today).catch(() => null), getFeatures()]);
+  const [briefOn, pushedToday] = await Promise.all([briefingPushOn(), pushesOn(today)]);
   const [cost, google, calSynced, garmin, jobs, strengthCal, hevySynced, overrides, templates, plan] = await Promise.all([
     monthCost(),
     hasRefreshToken(),
@@ -53,8 +57,11 @@ export default async function Settings() {
       <h1 className="large-title">Settings</h1>
 
       <section className="card space-y-2">
-        <h2 className="font-semibold">Morning briefing</h2>
+        <h2 className="font-semibold">Notifications</h2>
         <PushToggle />
+        <BriefingSwitch initial={briefOn} wake={metrics?.wake.weekdayMin != null ? clock(metrics.wake.weekdayMin) : null} />
+        <p className="muted text-xs">Besides the briefing, Claudio only pushes when you need to choose (a readiness swap, a clash, a niggle, race week): at most one a day, unless it&apos;s about pain or a race.</p>
+        {pushedToday.length > 0 && <p className="muted text-xs">Today: {pushedToday.map((p) => `${p.kind === "briefing" ? "briefing" : p.title} at ${p.createdAt.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}`).join(" · ")}</p>}
         <ActionButton url="/api/briefing" label="Send today's briefing now" done="Sent" />
       </section>
 

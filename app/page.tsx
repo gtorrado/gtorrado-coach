@@ -116,7 +116,7 @@ export default async function Today() {
       <NextActionCard a={a} />
       {story && <StoryCard s={story} />}
       {ft.recall && learn?.recall && <RecallCard l={learn.recall} />}
-      {loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}
+      <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
       {showRunCheck && runCheck && <RunCheckInCard run={runCheck.run} initial={runCheck.checkIn} />}
       {meals && meals.checks.length > 0 && <MealChecks date={t.date} checks={meals.checks} recap={meals.recap} adherence={meals.adherence} />}
       {bloods && <BloodsCard {...bloods} />}
