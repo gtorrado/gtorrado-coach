@@ -97,7 +97,7 @@ export function SwapExercise({ date, exercise }: { date: string; exercise: strin
         <ul className="mt-1.5 space-y-1.5">
           {opts.map((o) => (
             <li key={o.name}>
-              <button type="button" disabled={busy} onClick={() => pick(o.name)} className="w-full rounded-xl border line p-2.5 text-left">
+              <button type="button" disabled={busy} onClick={() => pick(o.name)} className="w-full rounded-2xl border line bg-[var(--bg)] px-4 py-3 text-left">
                 <span className="block text-base font-semibold">{o.name}{o.good ? "" : " · partial"}</span>
                 <span className="muted block text-sm">{o.line}</span>
               </button>
