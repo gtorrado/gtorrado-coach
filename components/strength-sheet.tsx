@@ -58,6 +58,32 @@ function Guides({ row }: { row: string }) {
   );
 }
 
+/** v3 step 7: the top 2-3 reasons, one line each, with what they used from coach memory; the full list on tap. */
+function Reasons({ w }: { w: TodayWorkout }) {
+  const [all, setAll] = useState(false);
+  const top = w.reasons ?? [];
+  if (!top.length && !w.why.length) return null;
+  if (!top.length) return <div className="mt-2 space-y-0.5">{w.why.map((x) => <p key={x} className="muted text-sm">{x}</p>)}</div>;
+  return (
+    <div className="mt-3 space-y-2">
+      <ul className="space-y-2">
+        {top.map((r) => (
+          <li key={r.text} className="text-sm">
+            <p>{r.text}</p>
+            {r.cites.length > 0 && <p className="muted text-xs">From what I know: {r.cites.join(", ")}</p>}
+          </li>
+        ))}
+      </ul>
+      {w.why.length > top.length && (
+        <>
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-accent text-sm font-medium">{all ? "Fewer reasons" : "All reasons"}</button>
+          {all && <div className="space-y-1 rounded-2xl bg-[var(--card)] px-4 py-3">{w.why.map((x) => <p key={x} className="muted text-sm">{x}</p>)}</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
 function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="space-y-1.5">
@@ -100,7 +126,7 @@ function Sheet({ w, home, hevy, onClose }: { w: TodayWorkout; home: StrengthPlan
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--card)] muted">✕</button>
         </div>
-        {w.why.length > 0 && <div className="mt-2 space-y-0.5">{w.why.map((x) => <p key={x} className="muted text-sm">{x}</p>)}</div>}
+        <Reasons w={w} />
 
         <div className="mt-4 space-y-3">
           <Segmented label="How long have you got?" value={time} onChange={setTime} options={[[20, "20 min"], [30, "30 min"], [45, "45 min"], [60, "60+ min"]]} />
@@ -173,7 +199,7 @@ export function StrengthPlanner({ plan, weekPicker, logged = [] }: { plan: Stren
         <button type="button" onClick={() => withTransition(() => flushSync(() => setOpen(plan.today)))} className="card block w-full space-y-2 text-left">
           <div className="eyebrow">Today{w.minutes ? ` · about ${w.minutes} min` : ""}{w.day.light ? " · light" : ""}</div>
           <h2 className="text-xl font-semibold">{w.day.title}</h2>
-          {w.why.map((x) => <p key={x} className="muted text-sm">{x}</p>)}
+          {(w.reasons?.length ? w.reasons.slice(0, 2).map((r) => r.text) : w.why).map((x) => <p key={x} className="muted text-sm">{x}</p>)}
           <ul className="space-y-1 pt-1 text-sm">
             {w.exercises.filter((e) => !(w.day.light && e.lightTarget === "Skip today")).slice(0, 4).map((e) => (
               <li key={e.name}><span>{e.name}</span> <span className="muted">· {w.day.light ? e.lightTarget : e.target}</span></li>
@@ -242,6 +268,7 @@ export function StrengthPlanner({ plan, weekPicker, logged = [] }: { plan: Stren
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{l.session.title} ✓</div>
                       <div className="muted truncate text-xs">{l.session.minutes ?? "–"} min · {l.session.exercises.length} exercises{l.session.source === "watch" ? " · from your watch" : ""}</div>
+                      {l.suggestedSwap && <div className="mt-1 text-xs"><span className="font-medium">Swapped: {l.suggestedSwap.planned} → {l.suggestedSwap.done}</span>{l.swapTake && <span className="muted"> · {l.swapTake}</span>}</div>}
                       {q > 0 ? <div className="text-accent mt-0.5 text-xs font-medium">{q} question{q > 1 ? "s" : ""} from Claudio</div>
                         : l.checkIn.notes.trim() ? <div className="muted mt-0.5 truncate text-xs">Note: {l.checkIn.notes}</div> : null}
                     </div>

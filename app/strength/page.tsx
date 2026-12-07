@@ -18,6 +18,9 @@ import { getObjective } from "@/lib/strength-objective";
 import { ObjectiveCard, MuscleMap } from "@/components/strength-objective";
 import { addDays } from "@/lib/dates";
 import { UpdatedAt } from "@/components/service-worker";
+import { deletedItems, KEY as MEMORY_KEY, mergeMemory, parseStored, swapItems, topReasons } from "@/lib/coach-memory";
+import { CoachMemory } from "@/components/coach-memory";
+import { getSetting } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 // Room for the Google Calendar sync that runs after the page is sent.
@@ -25,7 +28,7 @@ export const maxDuration = 120;
 
 export default async function Strength() {
   const [d, updated, game, plan, coach, logged] = await Promise.all([getStrength(), lastSyncLabel(), getGame().catch(() => null), getStrengthPlan().catch((e) => { console.error(e); return null; }), getStrengthCoach().catch(() => null), getLoggedSessions().catch((e) => { console.error(e); return []; })]);
-  const [objective, cal] = await Promise.all([getObjective(), calendarStatus()]);
+  const [objective, cal, memRaw] = await Promise.all([getObjective(), calendarStatus(), getSetting(MEMORY_KEY).catch(() => null)]);
   // A session just logged in Hevy moves its calendar event to the real time when GT opens the app.
   after(() => syncStrengthCalendarIfDue());
   const today = plan?.today ?? d.today;
@@ -52,6 +55,11 @@ export default async function Strength() {
   const lastSaid = logged.find((l) => l.saved);
   const carry = lastSaid ? carryForward(lastSaid.session.date, lastSaid.checkIn) : null;
   if (plan && carry) for (const w of Object.values(plan.workouts)) if (w.day.date > lastSaid!.session.date) w.why.unshift(carry);
+  // v3 step 7: what the coach knows (seeds, swaps from the log, GT's own), and the top reasons that cite it.
+  const stored = parseStored(memRaw);
+  const auto = swapItems(logged.filter((l) => l.suggestedSwap).map((l) => ({ date: l.session.date, ...l.suggestedSwap! })));
+  const memory = mergeMemory(auto, stored);
+  if (plan) for (const w of Object.values(plan.workouts)) w.reasons = topReasons(w.why, w.exercises, memory);
   const lift = (k: string) => d.lifts.find((l) => l.key === k)!;
   const top = (k: string) => { const p = lift(k).points; return p.length ? p[p.length - 1] : null; };
   return (
@@ -66,6 +74,8 @@ export default async function Strength() {
       {plan && <StrengthPlanner plan={plan} logged={logged} weekPicker={<WeekPicker calendar={cal.allowed ? (cal.last && !cal.last.ok ? (cal.last.message === NO_CALENDAR ? "create" : "error") : "on") : "connect"} today={plan.today} weeks={plan.weeks.map((w, i) => ({ start: w.start, label: i === 0 ? "This week" : "Next week", modes: Object.fromEntries(w.days.map((x) => [x.date, x.mode])) }))} />} />}
 
       <MuscleMap muscles={muscles} />
+
+      <CoachMemory items={memory} deleted={deletedItems(auto, stored)} />
 
       {coach && <StrengthCoachCards c={coach} />}
 

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { StrengthPlanner } from "@/components/strength-sheet";
+import { CoachMemory } from "@/components/coach-memory";
+import { applyChange, deletedItems, EMPTY, mergeMemory, swapItems, topReasons } from "@/lib/coach-memory";
 import { NoteComposer } from "@/components/note-composer";
 import { DayPlanCard } from "@/components/meals";
 import { HevyNames } from "@/components/hevy-names";
@@ -80,6 +82,25 @@ export default function Demo() {
             <section className="card !py-3"><SupplementChecklist date="2026-12-07" taken={["creatine"]} /></section>
             <FooterLinks date="2026-12-07" />
             <div id="v3-long"><TrainingCardView c={long} verdict={null} /></div>
+          </>);
+        })()}
+      </div>
+      <div id="v3-step7" className="space-y-3">
+        {(() => {
+          // Step 7: top reasons citing coach memory, the swap line in Done recently, and the memory card.
+          const auto = swapItems(logged.suggestedSwap ? [{ date: logged.session.date, ...logged.suggestedSwap }] : []);
+          let st = applyChange(EMPTY, { action: "edit", id: "length", text: "Sessions are 45 minutes by default, 60 on Saturdays. Short days drop arms and accessories first." });
+          st = applyChange(st, { action: "add", text: "Shoulder feels tight on overhead pressing: keep presses at or below shoulder height for now.", today: "2026-12-05" });
+          st = applyChange(st, { action: "delete", id: "easy-weeks" });
+          const memory = mergeMemory(auto, st);
+          const p7 = demoStrengthPlan();
+          for (const w of Object.values(p7.workouts)) {
+            w.why = [...w.why, "Legs today: Friday's 25 km long run is 72 hours away, so the hard leg work fits here.", "Ankle primer first, as always: two sprains this autumn."];
+            w.reasons = topReasons(w.why, w.exercises, memory);
+          }
+          return (<>
+            <StrengthPlanner plan={p7} weekPicker={null} logged={[logged]} />
+            <CoachMemory items={memory} deleted={deletedItems(auto, st)} />
           </>);
         })()}
       </div>

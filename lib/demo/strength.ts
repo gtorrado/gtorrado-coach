@@ -2,6 +2,8 @@
  * Demo data for the Strength and Food screens (preview builds and screenshots): GT's real Hevy logs from the
  * strength doc (23-30 Nov), the Runna week of 30 Nov, and the menu. Pure: no database, no clock.
  */
+import { swapTake } from "../coach-memory";
+import { judgeSwap } from "../coach/substitutions";
 import { buildDayPlan, type DayPlan } from "../day-plan";
 import type { ActivitySummary } from "../garmin";
 import type { MenuItem } from "../meals-list";
@@ -117,7 +119,7 @@ export function demoLoggedView(): LoggedView {
   return {
     session, checkIn: c, review: reviewLogged(session, c), saved: true, notes: [demoSwapNote()],
     planned: ["Back squat", "Step-ups", "Seated calf raise", "Copenhagen plank"], loggedNames: [...new Set(recent)],
-    suggestedSwap: vsPlan.swap, vsPlan, hevyId: null, watch: { rpe: 8, feel: 75 }, ask: false,
+    suggestedSwap: vsPlan.swap, swapTake: vsPlan.swap ? swapTake(judgeSwap(vsPlan.swap.planned, vsPlan.swap.done).text) : null, vsPlan, hevyId: null, watch: { rpe: 8, feel: 75 }, ask: false,
   };
 }
 

@@ -5,7 +5,8 @@ import { addDays, londonDate } from "./dates";
 import { activities, activityDetails, watchEffort, type ActivitySummary, type WatchEffort } from "./garmin";
 import { getFeatures } from "./features";
 import { setSetting } from "./settings";
-import { detectSwap, PLAN_EXERCISES } from "./coach/substitutions";
+import { detectSwap, judgeSwap, PLAN_EXERCISES } from "./coach/substitutions";
+import { swapTake } from "./coach-memory";
 import { notesFor, type NoteView } from "./session-notes";
 import { defaultSession, toExercise, typeOfTitle } from "./strength-templates";
 import { hevyOverrides, hevyWorkoutsOn, loggedFrom, syncHevyIfStale } from "./hevy/api";
@@ -22,6 +23,8 @@ export type LoggedView = {
   /** The plan's exercises for this kind of session and every exercise GT has logged lately, for the swap pickers. */
   planned: string[]; loggedNames: string[];
   suggestedSwap: { planned: string; done: string } | null;
+  /** v3 step 7: the coach's one-line take on that swap, shown in "Done recently" (no prompt to explain it). */
+  swapTake: string | null;
   /** H1: the plan for this session against what Hevy logged, exercise by exercise (Hevy sessions only). */
   vsPlan: VsPlan | null;
   /** The Hevy workout this check-in belongs to, when the Hevy API is on. */
@@ -96,12 +99,13 @@ export async function getLoggedSessions(today = londonDate(), days = 14, only?: 
     const planEx = items.map((i) => toExercise(i, []));
     const vsPlan = session.source === "hevy" && planEx.length ? plannedVsDone(gymRows(planEx, hevyNames(planEx, overrides, recentNames)), session.exercises) : null;
     const planned = [...new Set(planItems.map((r) => PLAN_EXERCISES.find((p) => p.match.test(r))?.name).filter((x): x is string => Boolean(x)))];
+    const swap = vsPlan?.swap ?? (session.source === "hevy" ? detectSwap(planItems, logged) : null);
     return {
       session, checkIn: c ?? EMPTY_CHECKIN, review: reviewLogged(session, c ?? EMPTY_CHECKIN), saved: !!c0,
       notes: notes.filter((n) => n.sessionRef === `strength:${session.date}`),
       planned: planned.length ? planned : PLAN_EXERCISES.map((p) => p.name),
       loggedNames: [...new Set([...logged, ...recentNames])],
-      suggestedSwap: vsPlan?.swap ?? (session.source === "hevy" ? detectSwap(planItems, logged) : null),
+      suggestedSwap: swap, swapTake: swap ? swapTake(judgeSwap(swap.planned, swap.done).text) : null,
       vsPlan, hevyId: hw?.rowId ?? c0?.hevyId ?? null, watch, ask: ft.strengthCheckIn,
     };
   }));

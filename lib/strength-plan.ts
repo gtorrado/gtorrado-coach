@@ -4,6 +4,7 @@
  * last Hevy sessions (loads, reps) adjusted for recovery and the run schedule.
  * Rule-based for now, so an AI coach can take it over later.
  */
+import type { Reason } from "./coach-memory";
 import { fitToTime, total } from "./workout-time";
 import type { MuscleStatus } from "./muscles";
 import { acceptedOfType } from "./proposals";
@@ -53,6 +54,8 @@ export type TodayWorkout = {
   muscles?: MuscleStatus[];
   /** v3: GT's tweaks to this session (short on time, exercise swaps). */
   tweaked?: { minutes: 20 | 30 | null; swaps: { from: string; to: string }[] };
+  /** v3 step 7: the top 2-3 reasons, one line each, citing coach memory (set on the Strength page). */
+  reasons?: Reason[];
 };
 export type StrengthPlan = {
   today: string; weeks: { start: string; days: PlanDay[] }[]; preview: PlanDay[];

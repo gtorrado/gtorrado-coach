@@ -52,11 +52,6 @@ export function NoteComposer({ date, sessionRef, planned, done, suggestedSwap, i
   return (
     <div className="space-y-3">
       <div className="text-sm font-medium">Note for Claudio</div>
-      {suggestedSwap && !notes.some((n) => n.kind === "swap") && kind !== "swap" && (
-        <button type="button" onClick={() => setKind("swap")} className="chip w-full !whitespace-normal text-left text-sm">
-          Looks like you swapped <b>{suggestedSwap.planned}</b> for <b>{suggestedSwap.done}</b>. Tell me about it?
-        </button>
-      )}
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What is the note about?">
         {NOTE_KINDS.map((k) => (
           <button key={k.kind} type="button" role="radio" aria-checked={kind === k.kind} onClick={() => setKind(kind === k.kind ? null : k.kind)}

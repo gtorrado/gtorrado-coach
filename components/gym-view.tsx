@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { copyText, type GymRow } from "@/lib/hevy/format";
 import { ShortOnTime, SwapExercise } from "./tweaks";
+import { guideFor } from "@/lib/exercise-guide";
+
+const first = (s: string) => s.split(/(?<=[.!?])\s+(?=[A-Z])/)[0];
 
 const GROUP = { superset: "Superset", core: "Superset · core", plyos: "Plyos" } as const;
 
@@ -31,10 +34,10 @@ export function GymView({ title, date, rows, onClose, iso, minutes }: { title: s
     <div onClick={(e) => e.stopPropagation()} className="gym-view fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label={`${title}, gym view`}
       style={{ paddingTop: "max(16px, env(safe-area-inset-top))", paddingBottom: "max(24px, env(safe-area-inset-bottom))" }}>
       <div className="mx-auto max-w-xl px-4">
-        <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 bg-[var(--bg)] px-4 py-2">
-          <div className="min-w-0">
+        <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[var(--bg)] px-4 py-2">
+          <div className="min-w-0 flex-1 basis-full">
             <div className="eyebrow !text-[11px]">{date}{minutes ? ` · trimmed to ${minutes} min` : ""}</div>
-            <h2 className="truncate text-2xl font-semibold">{title}</h2>
+            <h2 className="text-2xl font-semibold">{title}</h2>
           </div>
           <div className="flex shrink-0 gap-2">
             {iso && !minutes && <ShortOnTime date={iso} title={title} />}
@@ -51,6 +54,11 @@ export function GymView({ title, date, rows, onClose, iso, minutes }: { title: s
                   <div key={l.hevy + l.plan}>
                     <div className="text-[22px] font-semibold leading-tight">{l.hevy}</div>
                     <div className="text-accent mt-0.5 text-[26px] font-semibold leading-tight tabular-nums">{l.sets}</div>
+                    {(() => { const g = guideFor(l.plan)[0]; return g ? (
+                      <div className="mt-1.5 space-y-0.5 text-base leading-snug">
+                        <p><span className="font-medium">Cue: </span>{first(g.tip)}</p>
+                        <p className="muted"><span className="font-medium">Why: </span>{first(g.why)}</p>
+                      </div>) : null; })()}
                     {iso && <SwapExercise date={iso} exercise={l.plan} />}
                   </div>
                 ))}
