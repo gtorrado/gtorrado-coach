@@ -46,9 +46,11 @@ export function RecallCard({ l }: { l: RenderedLesson }) {
   );
 }
 
-export function LessonList({ groups }: { groups: { name: string; weeks: string; lessons: (RenderedLesson & { state: "new" | "learned" | "review" | "recall" })[] }[] }) {
+type ListLesson = RenderedLesson & { state?: "new" | "learned" | "review" | "recall"; where?: string | null };
+
+/** v3: the lesson list. No quizzes and no progress labels: tap to read. "Used in …" says where a lesson applies. */
+export function LessonList({ groups }: { groups: { name: string; weeks: string; lessons: ListLesson[] }[] }) {
   const [open, setOpen] = useState<string | null>(null);
-  const label = { new: "", learned: "Learned", review: "To review", recall: "Question tomorrow" } as const;
   return (
     <div className="space-y-3">
       {groups.map((g) => (
@@ -56,11 +58,14 @@ export function LessonList({ groups }: { groups: { name: string; weeks: string; 
           <div className="flex items-baseline justify-between gap-2"><h2 className="text-[19px] leading-snug">{g.name}</h2><span className="muted shrink-0 whitespace-nowrap text-xs tabular-nums">{g.weeks}</span></div>
           <ul className="divide-y divide-[var(--line)]">
             {g.lessons.map((l) => (
-              <li key={l.id} className="py-2">
-                <button type="button" className="flex w-full items-baseline justify-between gap-3 text-left text-sm" aria-expanded={open === l.id}
+              <li key={l.id} className="py-2.5">
+                <button type="button" className="flex w-full items-start justify-between gap-3 text-left text-sm" aria-expanded={open === l.id}
                   onClick={() => { const next = open === l.id ? null : l.id; setOpen(next); if (next && l.state === "new") void post({ action: "read", id: l.id }); }}>
-                  <span className="font-medium">{l.title}</span>
-                  <span className={`shrink-0 text-xs ${l.state === "learned" ? "text-good" : l.state === "review" ? "text-warn" : "muted"}`}>{label[l.state] || "›"}</span>
+                  <span>
+                    <span className="block font-medium">{l.title}</span>
+                    {l.where && <span className="text-accent block text-xs">{l.where}</span>}
+                  </span>
+                  <span className="muted shrink-0 transition-transform" style={{ transform: open === l.id ? "rotate(90deg)" : undefined }} aria-hidden>›</span>
                 </button>
                 {open === l.id && <div className="mt-2 space-y-2 text-sm leading-relaxed">{l.body.map((p) => <p key={p}>{p}</p>)}</div>}
               </li>
@@ -68,6 +73,21 @@ export function LessonList({ groups }: { groups: { name: string; weeks: string; 
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+/** v3 step 6: Learn browsed by "This week" (lessons for the current block, linked to sessions) or by topic. */
+export function LearnLibrary({ week, topics }: { week: { name: string; weeks: string; lessons: ListLesson[] } | null; topics: { name: string; weeks: string; lessons: ListLesson[] }[] }) {
+  const [tab, setTab] = useState<"week" | "topic">(week ? "week" : "topic");
+  return (
+    <div className="space-y-3">
+      <div className="seg grid grid-cols-2 gap-1 rounded-full p-1">
+        {([["week", "This week"], ["topic", "By topic"]] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-full py-1.5 text-sm font-medium ${tab === k ? "seg-on" : "muted"}`}>{l}</button>
+        ))}
+      </div>
+      {tab === "week" && week ? <LessonList groups={[week]} /> : <LessonList groups={topics} />}
     </div>
   );
 }

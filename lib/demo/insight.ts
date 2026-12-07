@@ -36,12 +36,15 @@ export const demoForecast = () => [
 export const demoStory = () => weeklyStory({ weekStart: "2026-11-23", planWeek: 5, km: 80.2, plannedKm: 80, runsDone: 5, runsPlanned: 5, gymDone: 3, gymPlanned: 3,
   best: { title: "23km Long Run", km: 23.1, pace: "5:43" }, fitnessNow: 55.9, fitnessWeekAgo: 55.6 });
 
-export const demoReview = () => ({
+export const demoReview = () => {
+  const r = {
   verdict: "Long run banked: 23.1 km at 5:43/km.",
   went: ["93% of it in zones 1-2: the right effort for time on feet.", "Average 5:43, 102 s/km slower than goal pace, right for a long run."],
   improve: executionLesson({ kind: "long", decoupling: 3.1, minutes: 132, fuelG: 120, gut: 8, gutTarget: 60, easyCeil: 150 }),
   next: ["Friday's 23 km has 11 km at 4:35: take the first gel at 20 minutes."],
-});
+  };
+  return { ...r, tip: r.improve[0] ?? r.next[0] ?? null };
+};
 
 export const demoFood = () => ({
   week: 6, nextLong: { date: "2026-12-04", distanceKm: 23 }, longMin: 129, plan: fuelPlan(129, 6),

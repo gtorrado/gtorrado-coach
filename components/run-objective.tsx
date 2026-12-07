@@ -11,7 +11,7 @@ const TONE = { "on-track": "text-good", reach: "text-accent", stretch: "muted" }
 /** The top of Running: GT's objective in their words, the three targets against the forecast, the block they're in,
  *  and how the coach is coaching it. Everything else on the page flows from this. */
 export function RunObjectiveCard({ objective, tiers, phase, forecast, checkpoint }: {
-  objective: RunObjective; tiers: TierState[]; phase: RunPhase;
+  objective: RunObjective; tiers: TierState[] | null; phase: RunPhase;
   forecast: { mid: number; lo: number; hi: number } | null; checkpoint: { target: number; daysToGo: number | null } | null;
 }) {
   const router = useRouter();
@@ -46,7 +46,7 @@ export function RunObjectiveCard({ objective, tiers, phase, forecast, checkpoint
         <p className="text-[19px] leading-snug" style={{ fontFamily: "var(--serif)" }}>{objective.goal}</p>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
+      {tiers && <div className="grid grid-cols-3 gap-2">
         {tiers.map((t) => (
           <div key={t.key} className={`rounded-xl px-2.5 py-2 ${t.key === "goal" ? "bg-[var(--fill)] ring-1 ring-accent/40" : "bg-[var(--fill)]"}`}>
             <div className="muted text-[11px] font-medium uppercase tracking-wide">{t.label}</div>
@@ -55,7 +55,7 @@ export function RunObjectiveCard({ objective, tiers, phase, forecast, checkpoint
             <div className={`mt-1 text-xs font-medium ${TONE[t.state]}`}>{t.text}</div>
           </div>
         ))}
-      </div>
+      </div>}
       {forecast && (
         <p className="text-sm leading-relaxed">
           <span className="muted">Forecast after the plan: </span><span className="font-medium tabular-nums">{hm(forecast.mid)}</span>

@@ -6,7 +6,12 @@ import { progress, slotsFrom } from "@/lib/learn/load";
 import { status } from "@/lib/learn/trigger";
 import { getMetrics } from "@/lib/metrics";
 import { runPhaseOf } from "@/lib/run-objective";
-import { LessonList } from "@/components/learn";
+import { LearnLibrary } from "@/components/learn";
+import { thisWeek, whereUsed } from "@/lib/learn/where";
+import { db, schema } from "@/db";
+import { and, asc, gte, lte } from "drizzle-orm";
+import { addDays } from "@/lib/dates";
+import { mondayOf } from "@/lib/weeks";
 import { SeasonTimeline } from "@/components/season-timeline";
 
 export const dynamic = "force-dynamic";
@@ -19,21 +24,26 @@ export default async function Learn() {
   const week = planWeek(today);
   const s = slotsFrom(m, week);
   const phase = runPhaseOf(today);
+  // This week's Runna sessions, so each lesson can say where it applies.
+  const mon = mondayOf(today);
+  const sessions = await db().select({ date: schema.runnaSessions.date, title: schema.runnaSessions.title, kind: schema.runnaSessions.kind }).from(schema.runnaSessions)
+    .where(and(gte(schema.runnaSessions.date, mon), lte(schema.runnaSessions.date, addDays(mon, 6)))).orderBy(asc(schema.runnaSessions.date)).catch(() => []);
+  const item = (l: (typeof LESSONS)[number]) => ({ ...render(l, s), state: status(l.id, p), where: whereUsed(l, sessions, today) });
   const groups = BLOCKS.map((b) => ({
     name: b.name, weeks: b.name === "Recovery weeks" ? "any time" : `weeks ${b.weeks[0]}-${b.weeks[1]}`,
-    lessons: LESSONS.filter((l) => topicOf(b.name, l.topic))
-      .map((l) => ({ ...render(l, s), state: status(l.id, p) })),
+    lessons: LESSONS.filter((l) => topicOf(b.name, l.topic)).map(item),
   })).filter((g) => g.lessons.length);
-  const learned = LESSONS.filter((l) => status(l.id, p) === "learned").length;
+  const wk = thisWeek(LESSONS, week).map(item);
+  const weekGroup = wk.length ? { name: `Week ${week}: ${phase.name}`, weeks: `${wk.length} lesson${wk.length > 1 ? "s" : ""}`, lessons: wk } : null;
   return (
     <div className="space-y-3 pb-6">
       <header>
         <Link href="/running" className="text-accent text-sm">‹ Running</Link>
         <h1 className="large-title">Learn</h1>
-        <p className="muted text-sm tabular-nums">{learned} of {LESSONS.length} lessons learned · week {week} of 26</p>
+        <p className="muted text-sm tabular-nums">{LESSONS.length} lessons · week {week} of 26 · nothing to answer, just read</p>
       </header>
 
-      <LessonList groups={groups} />
+      <LearnLibrary week={weekGroup} topics={groups} />
 
       <section className="card space-y-2">
         <h2 className="font-semibold">How I&apos;m coaching you</h2>

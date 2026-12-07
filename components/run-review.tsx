@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 import type { BackpackTag } from "@/lib/loops/backpack";
 import type { ShortReview } from "@/lib/review/short";
 
-const CHIPS = [
+const PARTS = [
   { key: "went", label: "Went well", dot: "bg-good" },
   { key: "improve", label: "Improve", dot: "bg-warn" },
   { key: "next", label: "Next", dot: "bg-accent" },
 ] as const;
 
-/** U1: verdict (serif), stat row, and three folded chips. */
+/** v3 step 6: verdict (serif), stat row (distance, pace, HR, watch RPE/feel), one tip, and "Why?" for the rest. */
 export function RunReview({ r, stats, backpack }: { r: ShortReview; stats?: string | null; backpack?: BackpackTag | null }) {
   const router = useRouter();
   const [bag, setBag] = useState(backpack?.on ?? false);
+  const [open, setOpen] = useState(false);
   async function flip() {
     if (!backpack) return;
     const on = !bag;
@@ -21,31 +22,34 @@ export function RunReview({ r, stats, backpack }: { r: ShortReview; stats?: stri
     const ok = await fetch("/api/backpack", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ activityId: backpack.id, date: backpack.date, on }) }).then((x) => x.ok).catch(() => false);
     if (!ok) setBag(!on); else router.refresh();
   }
-  const [open, setOpen] = useState<(typeof CHIPS)[number]["key"] | null>(null);
   const cells = (stats ?? "").split(" · ").filter(Boolean);
-  const chips = CHIPS.filter((c) => r[c.key].length);
+  // "Why?" shows everything except the line already shown as the tip.
+  const parts = PARTS.map((p) => ({ ...p, items: r[p.key].filter((t) => t !== r.tip) })).filter((p) => p.items.length);
   return (
     <div className="space-y-2.5">
       <p className="text-[17px] leading-snug" style={{ fontFamily: "var(--serif)" }}>{r.verdict}</p>
       {cells.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium tabular-nums">{cells.map((c) => <span key={c}>{c}</span>)}</div>
       )}
-      {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="tablist">
-          {chips.map((c) => (
-            <button key={c.key} type="button" role="tab" aria-selected={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${open === c.key ? "border-accent bg-accent/10 text-accent" : "line"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${c.dot}`} aria-hidden />{c.label}
-            </button>
+      {r.tip && <p className="rounded-2xl bg-[var(--fill)] px-3.5 py-2.5 text-sm leading-snug"><span className="eyebrow mr-1.5 !text-[11px]">Tip</span>{r.tip}</p>}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {parts.length > 0 && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-accent text-xs font-medium">{open ? "Hide" : "Why?"}</button>}
+        {backpack && (
+          <button type="button" onClick={flip} aria-pressed={bag} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${bag ? "bg-accent/10 text-accent" : "muted border line"}`}>
+            {bag ? "Backpack commute · not right? Tap" : "Ran with a backpack? Tap"}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="space-y-2">
+          {parts.map((p) => (
+            <div key={p.key}>
+              <div className="flex items-center gap-1.5 text-xs font-medium"><span className={`h-1.5 w-1.5 rounded-full ${p.dot}`} aria-hidden />{p.label}</div>
+              <ul className="muted mt-0.5 space-y-1 text-sm leading-relaxed">{p.items.map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
           ))}
         </div>
       )}
-      {backpack && (
-        <button type="button" onClick={flip} aria-pressed={bag} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${bag ? "bg-accent/10 text-accent" : "muted border line"}`}>
-          {bag ? "Backpack commute · not right? Tap" : "Ran with a backpack? Tap"}
-        </button>
-      )}
-      {open && <ul className="space-y-1.5 text-sm leading-relaxed" role="tabpanel">{r[open].map((t) => <li key={t}>{t}</li>)}</ul>}
     </div>
   );
 }

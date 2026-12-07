@@ -1,10 +1,12 @@
 /**
- * U1/U2: a run review you read in 10 seconds. One verdict line, then three folded chips (Went well · Improve · Next),
+ * U1/U2, v3: a run review you read in 10 seconds. One verdict line, the stat row and one tip; "Why?" opens Went well · Improve · Next,
  * each at most 2 bullets of at most 20 words. The London forecast stays in Running → Race forecast, and sleep on Today.
  */
 import type { CoachReview } from "../session-review";
 
-export type ShortReview = { verdict: string; went: string[]; improve: string[]; next: string[] };
+export type ShortReview = { verdict: string; went: string[]; improve: string[]; next: string[];
+  /** v3 step 6: the one tip under the stat row: the execution lesson for this run type, else the first thing to improve, else what's next. */
+  tip: string | null };
 
 const MAX_WORDS = 20;
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
@@ -26,5 +28,7 @@ const pick = (xs: string[]) => xs.filter((x) => !ELSEWHERE.test(x)).slice(0, 2).
 
 export function shortReview(r: CoachReview): ShortReview {
   // C7: Improve is the execution lesson for this run type when there is one, else the review's own points.
-  return { verdict: r.headline, went: pick(r.went), improve: r.lesson?.length ? r.lesson.slice(0, 2) : pick(r.work), next: pick(r.next) };
+  const improve = r.lesson?.length ? r.lesson.slice(0, 2) : pick(r.work);
+  const next = pick(r.next);
+  return { verdict: r.headline, went: pick(r.went), improve, next, tip: improve[0] ?? next[0] ?? null };
 }

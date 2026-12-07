@@ -52,7 +52,7 @@ export const LESSONS: Lesson[] = [
     body: [
       "A loaded backpack makes you lift more weight with every stride, so heart rate runs 5-10 bpm higher at the same pace, more on uphill commutes.",
       "That's why I judge your commute runs by pace and effort (RPE 3-4 out of 10), not by heart-rate zones. Do your proper zone 2 work on runs without the bag.",
-      "Tick 'Backpack' in the run check-in so the review reads the run correctly.",
+      "The app spots commutes on its own (weekday easy runs from home towards the office); if it gets one wrong, tap the backpack tag in the run review.",
     ],
     recall: { q: "How should you judge a backpack commute run?", options: ["By heart-rate zone", "By pace and effort", "By Garmin training effect"], answer: 1 },
   },
@@ -104,7 +104,7 @@ export const LESSONS: Lesson[] = [
     body: [
       "Your gut can be trained like a muscle. Taking carbs regularly on long runs increases how much it can absorb and cuts the risk of stomach trouble on race day.",
       "We build from 40 to 90 g an hour over the block. Today's target is about {gutTarget} g/h: start at 20-25 minutes, then every 20-25 minutes after.",
-      "Only nut-free products, and label-check anything new for traces. Log the gut score in the check-in.",
+      "Only nut-free products, and label-check anything new for traces. Note how your stomach felt in the run's comments.",
     ],
     recall: { q: "When should you take the first gel on a long run?", options: ["Only when you feel tired", "At about 20-25 minutes", "In the last 5 km"], answer: 1 },
   },

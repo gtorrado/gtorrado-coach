@@ -24,6 +24,13 @@ import { BriefingSwitch } from "@/components/briefing-switch";
 import { FooterLinks, HeadsUpCard, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
 import { headsUps, type HeadsUpCtx } from "@/lib/headsup/rules";
 import { ChangesCard, SwapExercise } from "@/components/tweaks";
+import { PacesInline, RaceForecastCard } from "@/components/race-forecast";
+import { demoPrediction } from "@/lib/demo/fixtures";
+import { tuneUp } from "@/lib/races";
+import { trainingPaces } from "@/lib/predict";
+import { LESSONS, render } from "@/lib/learn/lessons";
+import { thisWeek, whereUsed } from "@/lib/learn/where";
+import { LearnLibrary } from "@/components/learn";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
 import { briefingPush } from "@/lib/notify";
 import { SupplementChecklist } from "@/components/supplements";
@@ -73,6 +80,24 @@ export default function Demo() {
             <section className="card !py-3"><SupplementChecklist date="2026-12-07" taken={["creatine"]} /></section>
             <FooterLinks date="2026-12-07" />
             <div id="v3-long"><TrainingCardView c={long} verdict={null} /></div>
+          </>);
+        })()}
+      </div>
+      <div id="v3-step6" className="space-y-3">
+        {(() => {
+          const p = { ...demoPrediction(), paces: trainingPaces(55.7), endMid: 10440, end: [10260, 10620] as [number, number],
+            checkpoint: { name: "Cascais Half", date: "2027-02-07", target: 4830, result: null, now: 4980, onDay: [4840, 4930] as [number, number], onDayMid: 4885 } };
+          const ss = tuneUp(p, { name: "São Silvestre de Lisboa", short: "São Silvestre", date: "2026-12-26", distanceKm: 10, daysToGo: 19, priority: "B", target: { paceLo: 240, paceHi: 245, timeLo: 2400, timeHi: 2450 } }, 20);
+          const sessions = [{ date: "2026-12-07", title: "W7 Mon Intervals - K200s", kind: "intervals" }, { date: "2026-12-08", title: "W7 Tue Easy Run", kind: "easy" },
+            { date: "2026-12-09", title: "W7 Wed Intervals - 800m Repeats", kind: "intervals" }, { date: "2026-12-12", title: "W7 Sat Long Run - 25km", kind: "long" }];
+          const slots = { easyCeil: 150, lthr: 177, mpPace: "4:01", goal: "2:50", gutTarget: 60, caffeineMg: 200, sleepH: 7.5, weightKg: 70, carbLoad: "560-700 g" };
+          const item = (l: (typeof LESSONS)[number]) => ({ ...render(l, slots), where: whereUsed(l, sessions, "2026-12-08") });
+          return (<>
+            <div id="v3-review"><section className="card space-y-3"><div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Sun</span></div>
+              <div className="font-semibold">Long Run 23km</div>
+              <RunReview r={demoReview()} stats="23.1 km · 5:43/km · HR 140 · RPE 4/10 · Felt strong" /></section></div>
+            <div id="v3-forecast"><RaceForecastCard p={p} tuneUps={[ss]} londonDays={139} cascaisDays={62}><PacesInline p={p} /></RaceForecastCard></div>
+            <div id="v3-learn"><LearnLibrary week={{ name: "Week 7: base", weeks: `${thisWeek(LESSONS, 7).length} lessons`, lessons: thisWeek(LESSONS, 7).map(item) }} topics={[]} /></div>
           </>);
         })()}
       </div>
