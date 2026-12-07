@@ -2,11 +2,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { copyText, type GymRow } from "@/lib/hevy/format";
+import { ShortOnTime, SwapExercise } from "./tweaks";
 
 const GROUP = { superset: "Superset", core: "Superset · core", plyos: "Plyos" } as const;
 
 /** H1: the session in large type for the gym floor, in Hevy's names and order, plus "Copy as text". */
-export function GymView({ title, date, rows, onClose }: { title: string; date: string; rows: GymRow[]; onClose: () => void }) {
+export function GymView({ title, date, rows, onClose, iso, minutes }: { title: string; date: string; rows: GymRow[]; onClose: () => void;
+  /** v3: the session's date, for Swap and Short on time (left out = no tweaks, e.g. a past session). */
+  iso?: string; minutes?: number | null }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -30,10 +33,11 @@ export function GymView({ title, date, rows, onClose }: { title: string; date: s
       <div className="mx-auto max-w-xl px-4">
         <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 bg-[var(--bg)] px-4 py-2">
           <div className="min-w-0">
-            <div className="eyebrow !text-[11px]">{date}</div>
+            <div className="eyebrow !text-[11px]">{date}{minutes ? ` · trimmed to ${minutes} min` : ""}</div>
             <h2 className="truncate text-2xl font-semibold">{title}</h2>
           </div>
           <div className="flex shrink-0 gap-2">
+            {iso && !minutes && <ShortOnTime date={iso} title={title} />}
             <button type="button" onClick={copy} className="rounded-full border line px-3.5 py-2 text-sm font-medium" aria-live="polite">{copied ? "Copied ✓" : "Copy as text"}</button>
             <button type="button" onClick={onClose} aria-label="Close gym view" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] muted">✕</button>
           </div>
@@ -47,6 +51,7 @@ export function GymView({ title, date, rows, onClose }: { title: string; date: s
                   <div key={l.hevy + l.plan}>
                     <div className="text-[22px] font-semibold leading-tight">{l.hevy}</div>
                     <div className="text-accent mt-0.5 text-[26px] font-semibold leading-tight tabular-nums">{l.sets}</div>
+                    {iso && <SwapExercise date={iso} exercise={l.plan} />}
                   </div>
                 ))}
               </div>

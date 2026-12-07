@@ -131,7 +131,8 @@ export async function loopCards(today: string, found: Finding[], settings: LoopS
   const [events, runs, body, shoeList, askedTimes] = await Promise.all([
     db().select().from(schema.calendarEvents).where(and(lte(schema.calendarEvents.startDate, end), gte(schema.calendarEvents.endDate, today), inArray(schema.calendarEvents.calendar, ["travel", "primary"]))).catch(() => []),
     db().select({ date: schema.runnaSessions.date, title: schema.runnaSessions.title, kind: schema.runnaSessions.kind, km: schema.runnaSessions.distanceKm }).from(schema.runnaSessions)
-      .where(and(gte(schema.runnaSessions.date, addDays(today, -2)), lte(schema.runnaSessions.date, addDays(end, 3)))).catch(() => []),
+      .where(and(gte(schema.runnaSessions.date, addDays(today, -9)), lte(schema.runnaSessions.date, addDays(end, 10))))
+      .then((rs) => import("@/lib/tweaks/load").then((m) => m.overlayRuns(rs))).then((rs) => rs.filter((r) => r.date >= addDays(today, -2) && r.date <= addDays(end, 3))).catch(() => []),
     bodyEntries(today),
     shoes(today).catch(() => [] as ShoeStatus[]),
     getSetting("trip_times").then((r) => (r ? (JSON.parse(r) as Record<string, number>) : {})).catch(() => ({} as Record<string, number>)),

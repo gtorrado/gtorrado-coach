@@ -20,6 +20,8 @@ import { prescribeTarget, type PastSession } from "./strength/progression";
 import { hevyKey, hevyOverrides, syncHevyIfStale } from "./hevy/api";
 import { isRecoveryWeek } from "./loops/recovery-week";
 import { hevyNames, type HevyName } from "./hevy/names";
+import { activeGymTweaks, overlayRuns } from "./tweaks/load";
+import type { RunTweak } from "./tweaks/rules";
 
 export type DayMode = "gym" | "home" | "off";
 export type SessionKind = "lower" | "upper" | "full" | "a" | "b" | "one" | "home-legs" | "home-upper";
@@ -50,6 +52,8 @@ export type TodayWorkout = {
   planLight: boolean; // light because of the run schedule, whatever GT feels like
   /** Muscle status before this session (set on the Strength page): what the trim protects. */
   muscles?: MuscleStatus[];
+  /** v3: GT's tweaks to this session (short on time, exercise swaps). */
+  tweaked?: { minutes: 20 | 30 | null; swaps: { from: string; to: string }[] };
 };
 export type StrengthPlan = {
   today: string; weeks: { start: string; days: PlanDay[] }[]; preview: PlanDay[];
@@ -426,10 +430,12 @@ export type SeasonData = { runs: Record<string, Run>; mobility: Record<string, s
   recoveryWeeks?: string[] };
 
 /** Runs, Runna stretch sessions, done sessions and GT's saved weeks between two dates. */
-export async function loadSeasonData(from: string, to: string, today: string): Promise<SeasonData & { acts: ActivitySummary[] }> {
+export async function loadSeasonData(from: string, to: string, today: string, extraTweaks: RunTweak[] = []): Promise<SeasonData & { acts: ActivitySummary[] }> {
   const [runs, acts, saved, loops] = await Promise.all([
+    // v3: GT's run tweaks (moves, swaps, skips) on top of Runna's plan, so strength re-plans around them.
     db().select({ date: schema.runnaSessions.date, kind: schema.runnaSessions.kind, title: schema.runnaSessions.title, km: schema.runnaSessions.distanceKm }).from(schema.runnaSessions)
-      .where(and(gte(schema.runnaSessions.date, addDays(from, -28)), lte(schema.runnaSessions.date, to))).orderBy(asc(schema.runnaSessions.date)),
+      .where(and(gte(schema.runnaSessions.date, addDays(from, -28)), lte(schema.runnaSessions.date, addDays(to, 7)))).orderBy(asc(schema.runnaSessions.date))
+      .then((rs) => overlayRuns(rs, extraTweaks)).then((rs) => rs.filter((r) => r.date <= to)),
     activities(addDays(today, -60), today, "strength", 60).catch(() => [] as ActivitySummary[]),
     db().select().from(schema.settings).where(and(gte(schema.settings.key, KEY(addDays(from, -7))), lte(schema.settings.key, KEY(to)))).catch(() => []),
     import("./loops/load").then((m) => m.loopSettings()).catch(() => ({ recoveryWeeks: [] as string[] })),
@@ -533,6 +539,21 @@ export async function getStrengthPlan(today = londonDate()): Promise<StrengthPla
     const w = todayWorkout(d, acts, d.date === today ? recovery : NO_RECOVERY, templatesFor(d.date, planSessions), [...accessories, ...extra], sessionFeel);
     if (w && extra.length && !w.exercises.some((e) => /leg curl/i.test(e.name))) w.exercises.push({ name: "Single-leg lying leg curl", target: "3x8/leg", lightTarget: "2x8/leg", last: null, priority: 2, plyo: false, note: "Added by the recovery card you accepted" });
     if (w) workouts[d.date] = w;
+  }
+  // v3 step 5: GT's gym tweaks. "Short on time" re-trims to 30 or 20 min; Swap (machine busy) renames the exercise.
+  const gt = await activeGymTweaks(today).catch(() => ({ time: {}, swaps: {} } as Awaited<ReturnType<typeof activeGymTweaks>>));
+  for (const [date, w] of Object.entries(workouts)) {
+    const swaps = gt.swaps[date] ?? [];
+    for (const s of swaps) w.exercises = w.exercises.map((e) => (e.name === s.from ? { ...e, name: s.to, note: `Swapped from ${s.from}${e.note ? `. ${e.note}` : ""}`, rx: undefined, last: null } : e));
+    const min = gt.time[date];
+    if (min) {
+      const run = w.day.run;
+      const fit = fitToTime(w.exercises, min, { light: w.day.light, hardRunToday: run && (isQuality(run.kind) || run.kind === "long") ? run.title : null, legsLight: w.planLight, tired: false, home: w.day.mode === "home", status: w.muscles });
+      w.exercises = fit.exercises;
+      w.why = [...w.why, ...fit.notes];
+      w.minutes = min;
+    }
+    if (min || swaps.length) w.tweaked = { minutes: min ?? null, swaps };
   }
   const home = { legs: HOME["home-legs"].map(homeExercise), upper: HOME["home-upper"].map(homeExercise) };
   // Names GT logged in Hevy, most recent first: from the API when it's on, then from the Garmin descriptions.

@@ -14,7 +14,7 @@ import { gymRows } from "@/lib/hevy/format";
 import type { HevyName } from "@/lib/hevy/names";
 import { GymView } from "./gym-view";
 
-type Time = 30 | 45 | 60;
+type Time = 20 | 30 | 45 | 60;
 type Where = "gym" | "home";
 
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
@@ -73,7 +73,8 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
 
 function Sheet({ w, home, hevy, onClose }: { w: TodayWorkout; home: StrengthPlan["home"]; hevy: Record<string, HevyName>; onClose: () => void }) {
   // GT's default is 45 minutes (60 decided on the day); home sessions are 30.
-  const start: Time = w.day.session?.startsWith("home") ? 30 : 45;
+  // v3: "Short on time" from the gym view sets it for the day.
+  const start: Time = w.tweaked?.minutes ?? (w.day.session?.startsWith("home") ? 30 : 45);
   const [time, setTime] = useState<Time>(start);
   const [feel, setFeel] = useState<Feel>(w.feel?.feel ?? "ok");
   const [where, setWhere] = useState<Where>(w.day.mode === "home" ? "home" : "gym");
@@ -102,7 +103,7 @@ function Sheet({ w, home, hevy, onClose }: { w: TodayWorkout; home: StrengthPlan
         {w.why.length > 0 && <div className="mt-2 space-y-0.5">{w.why.map((x) => <p key={x} className="muted text-sm">{x}</p>)}</div>}
 
         <div className="mt-4 space-y-3">
-          <Segmented label="How long have you got?" value={time} onChange={setTime} options={[[30, "30 min"], [45, "45 min"], [60, "60+ min"]]} />
+          <Segmented label="How long have you got?" value={time} onChange={setTime} options={[[20, "20 min"], [30, "30 min"], [45, "45 min"], [60, "60+ min"]]} />
           <div className="space-y-1">
             <Segmented label="How do you feel?" value={feel} onChange={setFeel} options={[["fresh", "Fresh"], ["ok", "OK"], ["tired", "Tired"]]} />
             <p className="muted text-xs">{w.feel ? `${w.feel.reason} Change it if it's wrong.` : "Your watch data for this day isn't in yet: I'll suggest an answer on the day."}</p>
@@ -150,7 +151,7 @@ function Sheet({ w, home, hevy, onClose }: { w: TodayWorkout; home: StrengthPlan
         {r.exercises.length === 0 && <p className="muted mt-3 text-sm">No logged session of this type in Hevy yet, so follow the plan in Hevy.</p>}
         <p className="muted mt-4 text-xs">Warm up 5-8 minutes first. Stop if anything hurts sharply. Not medical advice.</p>
       </div>
-      {gym && <GymView title={heading} date={dayName(w.day.date)} rows={rows} onClose={() => withTransition(() => flushSync(() => setGym(false)))} />}
+      {gym && <GymView title={heading} date={dayName(w.day.date)} iso={w.day.done ? undefined : w.day.date} minutes={w.tweaked?.minutes ?? null} rows={rows} onClose={() => withTransition(() => flushSync(() => setGym(false)))} />}
     </div>,
     document.body,
   );

@@ -43,7 +43,7 @@ const has = (ex: Exercise[], name: string) => {
   return ex.some((e) => e.name.toLowerCase().includes(key) || (/calf/.test(key) && /calf/i.test(e.name)) || (/copenhagen/.test(key) && /copenhagen/i.test(e.name)));
 };
 
-export function fitToTime(base: Exercise[], minutes: 30 | 45 | 60, f: Fit): { exercises: Exercise[]; notes: string[] } {
+export function fitToTime(base: Exercise[], minutes: 20 | 30 | 45 | 60, f: Fit): { exercises: Exercise[]; notes: string[] } {
   const notes: string[] = [];
   let ex = [...base];
   const budget = minutes;

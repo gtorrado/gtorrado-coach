@@ -31,6 +31,8 @@ import { getStrengthPlan } from "@/lib/strength-plan";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
 import { FooterLinks, HeadsUpCard, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
 import { headsUpCards } from "@/lib/headsup/load";
+import { ChangesCard } from "@/components/tweaks";
+import { recentTweaks } from "@/lib/tweaks/load";
 
 export const dynamic = "force-dynamic";
 // Room for the Google Calendar sync that runs after the page is sent.
@@ -106,7 +108,7 @@ export default async function Today() {
   });
   const strip = weekStrip(t.date, (plan?.preview ?? []).map((d) => ({ date: d.date, run: d.run, gym: d.title, gymDone: Boolean(d.done), runDone: d.date === t.date ? Boolean(run?.completed) : false })), t.trips);
   // Heads-up slot: the rules table (lib/headsup/rules.ts) plus recovery, travel, RED-S and bloods. At most 2, most important first.
-  const rules = await headsUpCards(t.date, hour, plan).catch(() => []);
+  const [rules, changes] = await Promise.all([headsUpCards(t.date, hour, plan).catch(() => []), recentTweaks().catch(() => [])]);
   const slot: { p: number; node: React.ReactNode }[] = [
     ...(recCard ? [{ p: 0, node: <RecoveryWeekCard key="rec" {...recCard} /> }] : []),
     ...(loops ? loops.travel.filter((p) => p.trip.date <= addDays(t.date, 1)).map((p) => ({ p: 1, node: <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} /> })) : []),
@@ -132,8 +134,9 @@ export default async function Today() {
 
       <RecoveryLine v={verdictV3} nums={nums} why={recoveryWhy(nums, t.flags, verdictV3)} />
       {heads}
-      <TrainingCardView c={card} verdict={verdict} />
-      <WeekStrip days={strip} />
+      <TrainingCardView c={card} verdict={verdict} tweak={run && !run.completed ? { run: { date: t.date, title: run.title, kind: run.kind, km: run.distanceKm }, today: t.date } : null} />
+      <ChangesCard tweaks={changes} />
+      <WeekStrip days={strip} today={t.date} />
       <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
       <section className="card !py-3"><SupplementChecklist date={t.date} taken={days?.today.supplements ?? []} /></section>
       <FooterLinks date={t.date} />

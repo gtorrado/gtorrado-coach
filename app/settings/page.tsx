@@ -14,6 +14,8 @@ import { getStrengthPlan } from "@/lib/strength-plan";
 import { defaultSession, toExercise } from "@/lib/strength-templates";
 import { LoopSettingsForm } from "@/components/loop-settings";
 import { HiddenFeatures } from "@/components/hidden-features";
+import { TweakHistory } from "@/components/tweaks";
+import { tweakHistory } from "@/lib/tweaks/load";
 import { BriefingSwitch } from "@/components/briefing-switch";
 import { briefingPushOn, pushesOn } from "@/lib/notify-run";
 import { clock } from "@/lib/metrics/defs";
@@ -103,6 +105,11 @@ export default async function Settings() {
         </details>
       </section>
 
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Tweak history</h2>
+        <p className="muted text-xs">Every change you made to the plan. Undo is on Today for 24 hours.</p>
+        <TweakHistory tweaks={await tweakHistory().catch(() => [])} />
+      </section>
       <section className="card space-y-2">
         <h2 className="font-semibold">Hidden features</h2>
         <p className="muted text-xs">Claudio v3 asks you almost nothing. These v2 features are switched off, not deleted: turn one on to bring it back.</p>

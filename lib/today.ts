@@ -64,7 +64,9 @@ export async function getToday(date = londonDate()): Promise<TodayData> {
   const tomorrow = addDays(date, 1);
   const [days, sessions, events, acts, sync, brief, races, metrics, ahead, loops, lastRun] = await Promise.all([
     daySummaries(addDays(date, -30), date).catch(() => [] as DaySummary[]),
-    d.select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, date), lte(schema.runnaSessions.date, tomorrow))).orderBy(asc(schema.runnaSessions.date)),
+    // v3: GT's run tweaks on top (a run moved in from another day counts here).
+    d.select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, addDays(date, -7)), lte(schema.runnaSessions.date, addDays(tomorrow, 7)))).orderBy(asc(schema.runnaSessions.date))
+      .then((rs) => import("./tweaks/load").then((m) => m.overlayRunna(rs))).then((rs) => rs.filter((r) => r.date >= date && r.date <= tomorrow)),
     d.select().from(schema.calendarEvents).where(and(lte(schema.calendarEvents.startDate, date), gte(schema.calendarEvents.endDate, date))),
     activities(date, date).catch(() => [] as ActivitySummary[]),
     lastSync().catch(() => ({ lastSyncUtc: null, lastError: null })),
