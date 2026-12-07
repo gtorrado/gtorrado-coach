@@ -316,6 +316,17 @@ export const sweatTests = app.table("sweat_tests", {
   createdAt: created(),
 });
 
+/** v3 step 8: the gel log. Added when GT wants (never prompted): product, carbs an hour, gut score 0-10. */
+export const gelLog = app.table("gel_log", {
+  id: serial("id").primaryKey(),
+  date: date("date").notNull(),
+  product: text("product").notNull(),
+  gph: integer("gph"),
+  gut: integer("gut").notNull(),
+  note: text("note"),
+  createdAt: created(),
+});
+
 /** v3: every push sent (the morning briefing and decision cards), for the one-a-day cap and Settings. */
 export const pushLog = app.table("push_log", {
   id: serial("id").primaryKey(),

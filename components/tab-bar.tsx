@@ -8,7 +8,7 @@ const TABS = [
   { href: "/", label: "Today", icon: "M12 3v2m0 14v2m9-9h-2M5 12H3m15.4-6.4-1.4 1.4M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" },
   { href: "/running", label: "Running", icon: "M13 4a2 2 0 1 0 0-.01M7 21l3-6 3 2v4m-6-9 3-3 4 1 3 3 3 1" },
   { href: "/strength", label: "Strength", icon: "M6 7v10M3 9v6m15-8v10m3-8v6M6 12h12" },
-  { href: "/nutrition", label: "Food", icon: "M7 3v8a2 2 0 0 0 2 2v8M11 3v6M3 3v6a4 4 0 0 0 4 4m10 8V3c-2 0-4 3-4 7h4" },
+  { href: "/nutrition", label: "Fuel", icon: "M7 3v8a2 2 0 0 0 2 2v8M11 3v6M3 3v6a4 4 0 0 0 4 4m10 8V3c-2 0-4 3-4 7h4" },
 ];
 
 /** Four tabs (U0). The "Ask Claudio" bar only exists when the AI tier is on (U5, Phase 5). */

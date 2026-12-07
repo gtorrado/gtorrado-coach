@@ -17,9 +17,11 @@ export type FoodDash = {
   weight: { label: string; value: number | null }[];
   nextLong: { date: string; title: string; distanceKm: number | null } | null;
   notes: Insight[];
+  /** v3 Fuel: the Runna runs from today to 8 days ahead. */
+  runs: Run[];
 };
 
-type Run = { date: string; kind: string; title: string; distanceKm: number | null; durationMin: number | null };
+export type Run = { date: string; kind: string; title: string; distanceKm: number | null; durationMin: number | null };
 
 export function buildFood(today: string, runs: Run[], days: DaySummary[]): FoodDash {
   const weights = days.map((d) => ({ date: d.date, w: typeof d.body?.weight_kg === "number" ? d.body.weight_kg : null }));
@@ -34,7 +36,7 @@ export function buildFood(today: string, runs: Run[], days: DaySummary[]): FoodD
   });
   const weight = lastWeeks(today, 12).map((start) => ({ label: shortDate(start), value: (() => { const v = avg(weights.filter((x) => inWeek(start, x.date)).map((x) => x.w)); return v === null ? null : round1(v); })() }));
   const nl = runs.find((r) => r.date >= today && r.kind === "long") ?? null;
-  const dash: FoodDash = { today, weightKg, week, weight, nextLong: nl && { date: nl.date, title: nl.title, distanceKm: nl.distanceKm }, notes: [] };
+  const dash: FoodDash = { today, weightKg, week, weight, nextLong: nl && { date: nl.date, title: nl.title, distanceKm: nl.distanceKm }, notes: [], runs };
   dash.notes = foodNotes(dash, runs);
   return dash;
 }

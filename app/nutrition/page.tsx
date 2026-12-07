@@ -7,49 +7,66 @@ import { shortDate, weekdayShort } from "@/lib/weeks";
 import { UpdatedAt } from "@/components/service-worker";
 import { loopSettings, mealCheckData } from "@/lib/loops/load";
 import { FoodInsights } from "@/components/food-insights";
-import { drinkInsight, gutTable, redsState, sweatRuns, sweatTests } from "@/lib/food/load";
-import { fuelPlan } from "@/lib/food/gut-plan";
+import { drinkInsight, redsState, sweatRuns, sweatTests } from "@/lib/food/load";
 import { caffeine } from "@/lib/food/drinks";
 import { planWeek } from "@/lib/dates";
+import { getFeatures } from "@/lib/features";
+import { bestGel, gelSummary, racePlans, runFuel } from "@/lib/fuel/plan";
+import { gelEntries } from "@/lib/fuel/load";
+import { GelLog } from "@/components/fuel";
+import { RaceFuelCard, RunFuelCard, SweatCard } from "@/components/fuel-cards";
 
 export const dynamic = "force-dynamic";
 
-export default async function Food() {
+/** v3 step 8: Fuel. Run fuel, the gel log, race fuelling plans and the sweat-rate calculator. The rest of the old Food
+ * tab (day targets, meal plan and logging, shopping list, coffee and drinks) is behind Hidden features → Food tab extras. */
+export default async function Fuel() {
   const d = await getFood();
-  const [meals, menu, m, settings] = await Promise.all([mealsOn(d.today), loadMenu(), getMetrics(d.today), loopSettings()]);
-  // N1: adherence is the headline (meals as planned, protein servings), grams second.
-  const checks = await mealCheckData(d.today, 24 * 60 - 1, settings.mealChecks === "off" ? "recap" : settings.mealChecks).catch(() => null);
-  const w = m.weight;
-  const t = d.week[0];
-  // Phase 4: gut training (N6), sweat rate (N5), caffeine and drinks (N8), the fuelling check (N4).
-  const [gut, tests, runs, drinks, reds] = await Promise.all([
-    gutTable(d.today).catch(() => []), sweatTests().catch(() => []), sweatRuns(d.today).catch(() => []),
-    drinkInsight(d.today).catch(() => null), redsState(d.today, m).catch(() => null),
+  const [m, ft, gels, tests, runs] = await Promise.all([
+    getMetrics(d.today), getFeatures(), gelEntries(d.today).catch(() => []), sweatTests().catch(() => []), sweatRuns(d.today).catch(() => []),
   ]);
-  const week = planWeek(d.today);
-  const longWeek = d.nextLong ? planWeek(d.nextLong.date) : week;
-  const longMin = d.nextLong?.distanceKm ? Math.round(d.nextLong.distanceKm * 5.6) : null;
-  const plan = longMin ? fuelPlan(longMin, longWeek) : null;
-  const sweat = tests[0] ?? null;
+  const w = m.weight;
   const goal = m.targets.marathon.find((x) => x.key === "goal")?.secs ?? 10200;
-  const caf = caffeine(w.forTargets, m.wake.weekdayMin != null ? (m.wake.weekdayMin - m.targets.sleepH * 60 - m.targets.fallAsleepMin + 1440) % 1440 : null);
+  const summary = gelSummary(gels);
+  const sweat = tests[0] ?? null;
+  const longMin = d.nextLong?.distanceKm ? Math.round(d.nextLong.distanceKm * 5.33) : null;
   return (
     <div className="space-y-3 pb-6">
       <header>
-        <h1 className="large-title">Food</h1>
-        <p className="muted text-sm">Fuelling for the plan · no nuts</p>
+        <h1 className="large-title">Fuel</h1>
+        <p className="muted text-sm">Run fuel, gels and race plans · no nuts</p>
       </header>
 
+      <RunFuelCard today={d.today} items={runFuel(d.today, d.runs, planWeek)} />
+      <GelLog today={d.today} entries={gels} summary={summary} />
+      {racePlans(w.forTargets, sweat?.rateLph ?? null, bestGel(summary), goal).map((r) => <RaceFuelCard key={r.key} r={r} today={d.today} />)}
+      <SweatCard sweat={sweat} runs={runs} weightKg={w.forTargets} longMin={longMin} goal={goal} />
+
+      {ft.foodExtras && <Extras d={d} m={m} goal={goal} longMin={longMin} />}
+
+      <p className="muted text-xs">Not medical advice.</p>
+      <UpdatedAt at={new Date().toISOString()} />
+    </div>
+  );
+}
+
+/** The old Food tab, back on when Hidden features → Food tab extras is on. */
+async function Extras({ d, m, goal, longMin }: { d: Awaited<ReturnType<typeof getFood>>; m: Awaited<ReturnType<typeof getMetrics>>; goal: number; longMin: number | null }) {
+  const [meals, menu, settings] = await Promise.all([mealsOn(d.today), loadMenu(), loopSettings()]);
+  const checks = await mealCheckData(d.today, 24 * 60 - 1, settings.mealChecks === "off" ? "recap" : settings.mealChecks).catch(() => null);
+  const [drinks, reds] = await Promise.all([drinkInsight(d.today).catch(() => null), redsState(d.today, m).catch(() => null)]);
+  const w = m.weight, t = d.week[0];
+  const caf = caffeine(w.forTargets, m.wake.weekdayMin != null ? (m.wake.weekdayMin - m.targets.sleepH * 60 - m.targets.fallAsleepMin + 1440) % 1440 : null);
+  return (
+    <>
+      <h2 className="eyebrow pt-3">Food tab extras</h2>
       {checks?.adherence && (
         <section className="card !py-3 flex items-baseline justify-between gap-2 text-sm">
           <span className="eyebrow !text-[11px]">Today so far</span><span className="font-semibold tabular-nums">{checks.adherence}</span>
         </section>
       )}
-
-      <FoodNow date={d.today} meals={meals} menu={menu} carbsTarget={d.week[0].carbs} proteinTarget={[130, 150]} />
-
+      <FoodNow date={d.today} meals={meals} menu={menu} carbsTarget={t.carbs} proteinTarget={[130, 150]} />
       <CoachNotes date={d.today} items={d.notes} tab="nutrition" />
-
       <Stats>
         <Stat label="Carbs today" value={`${t.carbs[0]}${t.carbs[1] !== t.carbs[0] ? `-${t.carbs[1]}` : ""} g`} sub={t.typeLabel} />
         <Stat label="Protein" value="130-150 g" sub="4 meals of ~35 g" />
@@ -57,7 +74,6 @@ export default async function Food() {
           sub={w.latest ? `${w.avg7 !== null ? "7-day average" : `${w.latest.source}, ${shortDate(w.latest.date)}`}${w.stale ? `: last weighed ${w.daysSince} days ago` : ""}` : `targets assume ${w.forTargets} kg`} />
         <Stat label="Next long run" value={d.nextLong ? weekdayShort(d.nextLong.date) : "–"} sub={d.nextLong ? `${shortDate(d.nextLong.date)}${d.nextLong.distanceKm ? ` · ${d.nextLong.distanceKm} km` : ""}` : "none in the next week"} />
       </Stats>
-
       <section className="card space-y-2">
         <h2>Carbs, next 7 days</h2>
         <p className="muted text-xs">Target grams per day, set by the run plan</p>
@@ -71,11 +87,7 @@ export default async function Food() {
           ))}
         </ul>
       </section>
-
-      <FoodInsights week={week} nextLong={d.nextLong} longMin={longMin} plan={plan} gut={gut} sweat={sweat} runs={runs} weightKg={w.forTargets} goal={goal} caf={caf} drinks={drinks} reds={reds?.last ?? null} />
-
-      <p className="muted text-xs">Not medical advice.</p>
-      <UpdatedAt at={new Date().toISOString()} />
-    </div>
+      <FoodInsights extrasOnly week={planWeek(d.today)} nextLong={d.nextLong} longMin={longMin} plan={null} gut={[]} sweat={null} runs={[]} weightKg={w.forTargets} goal={goal} caf={caf} drinks={drinks} reds={reds?.last ?? null} />
+    </>
   );
 }

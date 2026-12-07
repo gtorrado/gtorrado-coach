@@ -14,6 +14,7 @@ export const FEATURES = [
   { key: "redsQuiz", label: "Monthly under-fuelling questions", where: "Today, every 28 days" },
   { key: "drinks", label: "Coffee and drinks logging", where: "Today" },
   { key: "story", label: "Weekly story card", where: "Today, on Sundays" },
+  { key: "foodExtras", label: "Food tab extras", where: "Fuel: day carb targets, meal plan and logging, the shopping list, coffee and drinks, the fuelling check" },
   { key: "windDown", label: "Wind-down and bedtime lines", where: "Today, in the evening" },
 ] as const;
 
