@@ -9,7 +9,7 @@ import { loopSettings, mealCheckData } from "@/lib/loops/load";
 import { FoodInsights } from "@/components/food-insights";
 import { drinkInsight, redsState, sweatRuns, sweatTests } from "@/lib/food/load";
 import { caffeine } from "@/lib/food/drinks";
-import { planWeek } from "@/lib/dates";
+import { londonDate, planWeek } from "@/lib/dates";
 import { getFeatures } from "@/lib/features";
 import { racePlans, runFuel } from "@/lib/fuel/plan";
 import { RaceFuelCard, RunFuelCard, SweatCard } from "@/components/fuel-cards";
@@ -19,9 +19,9 @@ export const dynamic = "force-dynamic";
 /** v3 step 8: Fuel. Run fuel, race fuelling plans and the sweat-rate calculator. The rest of the old Food
  * tab (day targets, meal plan and logging, shopping list, coffee and drinks) is behind Hidden features → Food tab extras. */
 export default async function Fuel() {
-  const d = await getFood();
-  const [m, ft, tests, runs] = await Promise.all([
-    getMetrics(d.today), getFeatures(), sweatTests().catch(() => []), sweatRuns(d.today).catch(() => []),
+  const today = londonDate();
+  const [d, m, ft, tests, runs] = await Promise.all([
+    getFood(today), getMetrics(today), getFeatures(), sweatTests().catch(() => []), sweatRuns(today).catch(() => []),
   ]);
   const w = m.weight;
   const goal = m.targets.marathon.find((x) => x.key === "goal")?.secs ?? 10200;

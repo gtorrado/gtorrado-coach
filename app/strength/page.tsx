@@ -27,8 +27,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export default async function Strength() {
-  const [d, updated, game, plan, coach, logged] = await Promise.all([getStrength(), lastSyncLabel(), getGame().catch(() => null), getStrengthPlan().catch((e) => { console.error(e); return null; }), getStrengthCoach().catch(() => null), getLoggedSessions().catch((e) => { console.error(e); return []; })]);
-  const [objective, cal, memRaw] = await Promise.all([getObjective(), calendarStatus(), getSetting(MEMORY_KEY).catch(() => null)]);
+  const [d, updated, game, plan, coach, logged, objective, cal, memRaw] = await Promise.all([getStrength(), lastSyncLabel(), getGame().catch(() => null), getStrengthPlan().catch((e) => { console.error(e); return null; }), getStrengthCoach().catch(() => null), getLoggedSessions().catch((e) => { console.error(e); return []; }),
+    getObjective(), calendarStatus(), getSetting(MEMORY_KEY).catch(() => null)]);
   // A session just logged in Hevy moves its calendar event to the real time when GT opens the app.
   after(() => syncStrengthCalendarIfDue());
   const today = plan?.today ?? d.today;

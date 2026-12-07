@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CoachNotes, Stat } from "@/components/dash";
 import { FitnessCard, LastRunCard, SessionCard, WeekRunsCard } from "@/components/running-deep";
 import { PacesInline, RaceForecastCard } from "@/components/race-forecast";
-import { PLAN_START } from "@/lib/dates";
+import { londonDate, PLAN_START } from "@/lib/dates";
 import { getRunning } from "@/lib/dash/running";
 import { lastSyncLabel } from "@/lib/dash/updated";
 import { syncCalendars } from "@/lib/calendar-sync";
@@ -10,9 +10,8 @@ import { getSetting } from "@/lib/settings";
 import { repliesFor } from "@/lib/replies";
 
 /** True when the latest run (London local time) started after the last calendar sync, and that sync is over 10 minutes old. */
-async function calendarBehind(runStartLocal: string | null): Promise<boolean> {
+function calendarBehind(runStartLocal: string | null, at: string | null): boolean {
   if (!runStartLocal) return false;
-  const at = await getSetting("calendar_synced_at").catch(() => null);
   if (!at) return true;
   const synced = new Date(at).getTime();
   const local = new Date(synced).toLocaleString("sv-SE", { timeZone: "Europe/London" }).replace(" ", "T");
@@ -39,29 +38,29 @@ export const dynamic = "force-dynamic";
 
 export default async function Running({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const { open } = await searchParams;
-  let [d, updated, objective] = await Promise.all([getRunning(), lastSyncLabel(), getRunObjective()]);
-  // A run newer than the last Runna calendar sync: pull the calendar now (laps, completed flags) so the levers reflect it.
-  if (await calendarBehind(d.lastRun?.start_local ?? null)) {
-    const synced = await Promise.race([syncCalendars().then(() => true).catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]);
-    if (synced) d = await getRunning();
-  }
-  // Comments on each run's review, for the Last session card and the week list.
+  // Everything that only needs today's date loads in one round, so a tab switch waits for one batch, not six.
+  const today = londonDate();
+  const [d, updated, objective, ft, weekChecks, shoeList, m, snaps, syncedAt] = await Promise.all([
+    getRunning(), lastSyncLabel(), getRunObjective(), getFeatures(),
+    runCheckIns(mondayOf(today), today).catch(() => []), shoes(today).catch(() => []),
+    getMetrics(today), snapshots(PLAN_START, today).catch(() => []), getSetting("calendar_synced_at").catch(() => null),
+  ]);
+  // A run newer than the last Runna calendar sync: pull the calendar after the page is sent (laps, completed flags),
+  // so the tab never waits on Google; the next visit shows it.
+  if (calendarBehind(d.lastRun?.start_local ?? null, syncedAt)) after(() => syncCalendars().catch((e) => console.error("calendar sync", e)));
+  // Comments on each run's review, for the Last session card and the week list; the run check-in if it's switched on.
   const reviewDates = [...new Set([...(d.lastSession ? [d.lastSession.date] : []), ...d.week.filter((w) => w.session).map((w) => w.date)])];
-  const allReplies = reviewDates.length ? await repliesFor(reviewDates) : {};
+  const [allReplies, runCheck] = await Promise.all([
+    reviewDates.length ? repliesFor(reviewDates) : Promise.resolve({} as Awaited<ReturnType<typeof repliesFor>>),
+    !ft.runCheckIn ? Promise.resolve(null) : runToCheckIn(d.today, Object.fromEntries(d.week.map((w) => [w.date, w.kind]))).catch(() => null),
+  ]);
   const weekReplies = Object.fromEntries(reviewDates.map((dt) => [dt, (allReplies[`${dt}|session-review`] ?? []).map((r) => ({ reply: r.reply, response: r.response, resolved: r.resolved }))]));
   const reviewReplies = d.lastSession ? weekReplies[d.lastSession.date] ?? [] : [];
   const lastRunLabel = d.lastRun ? `${weekdayShort((d.lastRun.start_local ?? "").slice(0, 10))} ${(d.lastRun.name ?? "run").split(" - ").pop()}` : null;
   const adherence = d.adherence.due ? Math.round((d.adherence.done / d.adherence.due) * 100) : null;
   // C6: the run check-in, this week's session load (RPE × minutes) and shoe mileage.
-  const ft = await getFeatures();
-  const [runCheck, weekChecks, shoeList] = await Promise.all([
-    !ft.runCheckIn ? Promise.resolve(null) : runToCheckIn(d.today, Object.fromEntries(d.week.map((w) => [w.date, w.kind]))).catch(() => null),
-    runCheckIns(mondayOf(d.today), d.today).catch(() => []),
-    shoes(d.today).catch(() => []),
-  ]);
   const load = weekChecks.reduce((t, r) => t + (sessionLoad(r.c.rpe, r.minutes) ?? 0), 0);
   // C8: the forecast by week from the daily snapshots; missing past weeks are filled in after the page is sent.
-  const [m, snaps] = await Promise.all([getMetrics(d.today), snapshots(PLAN_START, d.today).catch(() => [])]);
   const points = forecastSeries(snaps.map((x) => ({ date: x.date, mid: x.data.forecast?.mid ?? null, fe: x.data.forecast?.fitnessEquivalent ?? null })));
   const missing = missingWeekEnds(snaps.map((x) => x.date), d.today, PLAN_START);
   if (missing.length) after(async () => { for (const day of missing.slice(-3)) await getMetrics(day).catch(() => null); });

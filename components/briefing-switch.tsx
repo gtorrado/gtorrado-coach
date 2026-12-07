@@ -1,14 +1,16 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /** Settings: the wake-time briefing push on or off. */
 export function BriefingSwitch({ initial, wake }: { initial: boolean; wake: string | null }) {
   const [on, setOn] = useState(initial);
+  const router = useRouter();
   async function flip() {
     const next = !on;
     setOn(next);
     const ok = await fetch("/api/notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ briefingPush: next }) }).then((r) => r.ok).catch(() => false);
-    if (!ok) setOn(!next);
+    if (!ok) setOn(!next); else router.refresh();
   }
   return (
     <div className="flex items-center justify-between gap-3 py-1">

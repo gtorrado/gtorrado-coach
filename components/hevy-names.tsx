@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { HevyName } from "@/lib/hevy/names";
 
@@ -8,6 +9,7 @@ const SOURCE: Record<HevyName["source"], string> = { yours: "yours", logged: "as
 export function HevyNames({ rows, templates }: { rows: { plan: string; hevy: HevyName }[]; templates: { id: string; title: string }[] }) {
   const [vals, setVals] = useState<Record<string, string>>(Object.fromEntries(rows.map((r) => [r.plan, r.hevy.name])));
   const [state, setState] = useState<Record<string, string>>({});
+  const router = useRouter();
   async function save(plan: string) {
     const hevy = vals[plan]?.trim() ?? "";
     const row = rows.find((r) => r.plan === plan)!;
@@ -16,6 +18,7 @@ export function HevyNames({ rows, templates }: { rows: { plan: string; hevy: Hev
     const templateId = templates.find((t) => t.title === hevy)?.id ?? null;
     const r = await fetch("/api/hevy/map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, hevy, templateId }) }).catch(() => null);
     setState((s) => ({ ...s, [plan]: r?.ok ? (hevy ? "Saved ✓" : "Back to default ✓") : "Didn't save, try again" }));
+    if (r?.ok) router.refresh();
   }
   return (
     <div className="space-y-2">

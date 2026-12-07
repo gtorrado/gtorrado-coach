@@ -43,13 +43,14 @@ const greeting = (h: number) => (h < 5 ? "Good evening" : h < 12 ? "Good morning
 
 /** Today (v3): recovery line → heads-up (max 2) → today's training → this week → decisions → supplements → footer links. */
 export default async function Today() {
-  const [t, days, ft] = await Promise.all([getToday(), getDayReviews().catch(() => null), getFeatures()]);
+  // The strength plan only needs today's date, so it loads alongside Today's data rather than after it.
+  const [t, days, ft, plan] = await Promise.all([getToday(), getDayReviews().catch(() => null), getFeatures(), getStrengthPlan().catch(() => null)]);
   after(() => syncStrengthCalendarIfDue());
   const hour = t.context.hour;
   const nowMin = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" })) % 24 * 60 + new Date().getUTCMinutes();
   const race = [...t.races].sort((x, y) => x.daysToGo - y.daysToGo).find((r) => r.daysToGo >= 0) ?? null;
   const weekdayNum = new Date(`${t.date}T12:00:00Z`).getUTCDay();
-  const [loops, meals, runCheck, learn, reds, drinks, bloods, story] = await Promise.all([
+  const [loops, meals, runCheck, learn, reds, drinks, bloods, story, rules, changes] = await Promise.all([
     fuellingFlags(t.date, t.metrics).catch(() => 0).then((ff) => loopCards(t.date, t.findings, t.loops, ff)).catch(() => null),
     ft.mealChecks ? mealCheckData(t.date, nowMin, t.loops.mealChecks).catch(() => null) : Promise.resolve(null),
     ft.runCheckIn ? runToCheckIn(t.date, Object.fromEntries(t.runs.map((r) => [t.date, r.kind]))).catch(() => null) : Promise.resolve(null),
@@ -60,6 +61,8 @@ export default async function Today() {
     ft.drinks ? drinksOn(t.date).catch(() => ({ coffee: 0, alcohol: 0 })) : Promise.resolve({ coffee: 0, alcohol: 0 }),
     getBloods().then((b) => bloodsCard(b, t.date)).catch(() => null),
     ft.story && storyTime(weekdayNum, hour) ? storyData(t.date, t.metrics).catch(() => null) : Promise.resolve(null),
+    // Heads-up slot: the rules table (lib/headsup/rules.ts); merged with recovery, travel, RED-S and bloods below.
+    headsUpCards(t.date, hour, plan).catch(() => []), recentTweaks().catch(() => []),
   ]);
   // Phase 3 timing: wake, bedtime and wind-down from GT's data (cards only, no pushes).
   const tomorrowTrip = loops?.travel.find((p) => p.trip.date === t.tomorrow.date && p.trip.departMin != null);
@@ -95,7 +98,6 @@ export default async function Today() {
     dinnerCarbs: dinnerCarbs(t.nutrition.type, t.tomorrow.runs.map((r) => r.kind)),
   });
   // ---------- v3: the 10-second screen ----------
-  const plan = await getStrengthPlan().catch(() => null);
   const nums = recoveryNums(t.metrics);
   const verdictV3 = recoveryVerdict(nums, t.flags);
   const todayPlan = plan?.preview.find((d) => d.date === t.date) ?? null;
@@ -108,7 +110,6 @@ export default async function Today() {
   });
   const strip = weekStrip(t.date, (plan?.preview ?? []).map((d) => ({ date: d.date, run: d.run, gym: d.title, gymDone: Boolean(d.done), runDone: d.date === t.date ? Boolean(run?.completed) : false })), t.trips);
   // Heads-up slot: the rules table (lib/headsup/rules.ts) plus recovery, travel, RED-S and bloods. At most 2, most important first.
-  const [rules, changes] = await Promise.all([headsUpCards(t.date, hour, plan).catch(() => []), recentTweaks().catch(() => [])]);
   const slot: { p: number; node: React.ReactNode }[] = [
     ...(recCard ? [{ p: 0, node: <RecoveryWeekCard key="rec" {...recCard} /> }] : []),
     ...(loops ? loops.travel.filter((p) => p.trip.date <= addDays(t.date, 1)).map((p) => ({ p: 1, node: <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} /> })) : []),

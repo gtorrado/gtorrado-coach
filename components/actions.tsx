@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 function b64ToUint8(b64: string) {
@@ -61,6 +62,7 @@ export function PushToggle() {
 
 export function ActionButton({ url, label, done }: { url: string; label: string; done: string }) {
   const [status, setStatus] = useState("");
+  const router = useRouter();
   return (
     <div className="flex items-center gap-3">
       <button disabled={status === "…"} onClick={async () => {
@@ -68,6 +70,7 @@ export function ActionButton({ url, label, done }: { url: string; label: string;
         try {
           const r = await fetch(url, { method: "POST" });
           const d = await r.json();
+          if (r.ok) router.refresh();
           setStatus(r.ok ? `${done}${d.counts ? `: ${Object.entries(d.counts).map(([k, v]) => `${k} ${v === -1 ? "not found" : v}`).join(", ")}` : ""}${d.loaded ? `: ${d.loaded.length ? d.loaded.join(", ") : "no changes"}` : ""}` : `Failed: ${d.error ?? r.status}`);
         } catch { setStatus("Failed"); }
       }} className="rounded-lg border line px-4 py-2 text-sm">{label}</button>
