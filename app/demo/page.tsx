@@ -21,6 +21,8 @@ import { HiddenFeatures } from "@/components/hidden-features";
 import { DEFAULT_FEATURES, FEATURES } from "@/lib/features";
 import { DoneSheetPreview } from "@/components/done-sheet-preview";
 import { BriefingSwitch } from "@/components/briefing-switch";
+import { FooterLinks, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
+import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
 import { briefingPush } from "@/lib/notify";
 import { SupplementChecklist } from "@/components/supplements";
 import { DEFAULT_TARGETS } from "@/lib/targets";
@@ -45,6 +47,33 @@ export default function Demo() {
         <h1 className="large-title">Demo</h1>
         <p className="muted text-sm">Fixture data: GT&apos;s logs to 30 Nov, Wed 2 Dec</p>
       </header>
+      <div id="v3-today" className="space-y-3">
+        {(() => {
+          const m = demoRecoveryMetrics();
+          const nums = recoveryNums(m), v = recoveryVerdict(nums, []);
+          const strip = weekStrip("2026-12-07", [
+            { date: "2026-12-07", run: { title: "W7 Mon Intervals - K200s", kind: "intervals" }, gym: null },
+            { date: "2026-12-08", run: { title: "12km Easy Run", kind: "easy" }, gym: "Upper + Core" },
+            { date: "2026-12-09", run: { title: "800m Repeats", kind: "intervals" }, gym: "Lower" },
+            { date: "2026-12-10", run: { title: "12km Easy Run", kind: "easy" }, gym: null },
+            { date: "2026-12-11", run: { title: "25km Long Run", kind: "long" }, gym: null },
+            { date: "2026-12-12", run: { title: "10km Easy Run", kind: "easy" }, gym: "Full Body" },
+          ], [{ title: "Lisbon", startDate: "2026-12-12", endDate: "2026-12-13" }]);
+          const card = trainingCard({ hour: 6, week: 7, recoveryWeek: false, tomorrowRun: null, gym: null,
+            run: { title: "W7 Mon Intervals - K200s", kind: "intervals", summary: "2 km warm-up, 12 × 200 m at 3:20-3:30/km with 200 m jog, 2 km cool-down", km: 12, done: false, easyPaceLimit: null } });
+          const long = trainingCard({ hour: 6, week: 7, recoveryWeek: false, tomorrowRun: null, gym: { title: "Lower", done: false, why: "Legs on a hard run day, 48 h before Friday's long run." },
+            run: { title: "W7 Fri Long Run - 25km", kind: "long", summary: "25 km at 5:05-5:20/km, conversational", km: 25, done: false, easyPaceLimit: null } });
+          return (<>
+            <header><p className="eyebrow">Monday 7 Dec · Week 7 of 26</p><h1 className="greeting mt-0.5 !text-[26px]">Good morning, GT</h1></header>
+            <RecoveryLine v={v} nums={nums} why={recoveryWhy(nums, [], v)} />
+            <TrainingCardView c={card} verdict={null} />
+            <WeekStrip days={strip} />
+            <section className="card !py-3"><SupplementChecklist date="2026-12-07" taken={["creatine"]} /></section>
+            <FooterLinks date="2026-12-07" />
+            <div id="v3-long"><TrainingCardView c={long} verdict={null} /></div>
+          </>);
+        })()}
+      </div>
       <div id="v3-step2" className="space-y-3">
         <section className="card space-y-2" id="v3-notify">
           <h2 className="font-semibold">Notifications</h2>

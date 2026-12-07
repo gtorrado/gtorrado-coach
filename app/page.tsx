@@ -1,17 +1,12 @@
 import { after } from "next/server";
 import Link from "next/link";
 import { syncStrengthCalendarIfDue } from "@/lib/strength-calendar";
-import { getGame } from "@/lib/game";
 import { getDayReviews } from "@/lib/review";
 import { getToday } from "@/lib/today";
-import { todayCall } from "@/lib/today-call";
-import { plainBriefing } from "@/lib/briefing-plain";
 import { nextAction } from "@/lib/today/next-action";
 import { clock } from "@/lib/metrics/defs";
 import { range } from "@/lib/nutrition";
-import { hm } from "@/lib/targets";
-import { LastSessionCard, TodayCallCard, WeekCard } from "@/components/today-slim";
-import { Fold, NextActionCard, RecoveryRow, TomorrowStrip, TripCards } from "@/components/today-v2";
+import { NextActionCard } from "@/components/today-v2";
 import { SupplementChecklist } from "@/components/supplements";
 import { UpdatedAt } from "@/components/service-worker";
 import { ProposalCard } from "@/components/proposal-card";
@@ -32,6 +27,9 @@ import { storyTime } from "@/lib/story";
 import { storyData } from "@/lib/story-load";
 import { addDays } from "@/lib/dates";
 import { getFeatures } from "@/lib/features";
+import { getStrengthPlan } from "@/lib/strength-plan";
+import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
+import { FooterLinks, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
 
 export const dynamic = "force-dynamic";
 // Room for the Google Calendar sync that runs after the page is sent.
@@ -40,9 +38,9 @@ export const maxDuration = 120;
 const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 const greeting = (h: number) => (h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
 
-/** Today (U0/U4): headline call → next action → Recovery → Tomorrow → folded week and last session. */
+/** Today (v3): recovery line → heads-up (max 2) → today's training → this week → decisions → supplements → footer links. */
 export default async function Today() {
-  const [t, game, days, ft] = await Promise.all([getToday(), getGame().catch(() => null), getDayReviews().catch(() => null), getFeatures()]);
+  const [t, days, ft] = await Promise.all([getToday(), getDayReviews().catch(() => null), getFeatures()]);
   after(() => syncStrengthCalendarIfDue());
   const hour = t.context.hour;
   const nowMin = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" })) % 24 * 60 + new Date().getUTCMinutes();
@@ -93,55 +91,58 @@ export default async function Today() {
     nitrateLine: nitrateLine({ raceInDays: race?.daysToGo ?? null, raceName: race?.short ?? null, raceKm: race?.distanceKm ?? null, planWeek: t.planWeek, longRunToday: run?.kind === "long" }),
     dinnerCarbs: dinnerCarbs(t.nutrition.type, t.tomorrow.runs.map((r) => r.kind)),
   });
-  const w = t.metrics.weight;
-  const f = t.metrics.forecast;
-  const goal = t.metrics.fitness?.tiers.find((x) => x.key === "goal");
+  // ---------- v3: the 10-second screen ----------
+  const plan = await getStrengthPlan().catch(() => null);
+  const nums = recoveryNums(t.metrics);
+  const verdictV3 = recoveryVerdict(nums, t.flags);
+  const todayPlan = plan?.preview.find((d) => d.date === t.date) ?? null;
+  const gymTitle = todayPlan?.title ?? t.strength[0]?.title ?? null;
+  const card = trainingCard({
+    hour, week: t.planWeek, recoveryWeek: t.context.recoveryWeek,
+    run: run ? { title: run.title, kind: run.kind, summary: run.summary, km: run.distanceKm, done: run.completed, easyPaceLimit: run.easyPaceLimit } : null,
+    gym: gymTitle ? { title: gymTitle, done: gymDone || Boolean(todayPlan?.done), why: todayPlan?.why ?? null } : null,
+    tomorrowRun: t.tomorrow.runs[0] ? { title: t.tomorrow.runs[0].title, kind: t.tomorrow.runs[0].kind, km: t.tomorrow.runs[0].distanceKm } : null,
+  });
+  const strip = weekStrip(t.date, (plan?.preview ?? []).map((d) => ({ date: d.date, run: d.run, gym: d.title, gymDone: Boolean(d.done), runDone: d.date === t.date ? Boolean(run?.completed) : false })), t.trips);
+  // Heads-up slot (step 4 adds the rules table): at most 2, most important first.
+  const heads: React.ReactNode[] = [
+    recCard ? <RecoveryWeekCard key="rec" {...recCard} /> : null,
+    ...(loops ? loops.travel.filter((p) => p.trip.date <= addDays(t.date, 1)).map((p) => <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} />) : []),
+    reds?.last?.verdict.raise && reds.last.date >= addDays(t.date, -7) ? <RedsRaiseCard key="reds" text={reds.last.verdict.text} flags={reds.last.flags} doctor={reds.last.verdict.doctor} /> : null,
+    bloods ? <BloodsCard key="bloods" {...bloods} /> : null,
+  ].filter(Boolean).slice(0, 2);
   return (
     <div className="space-y-3 pb-6">
-      <header className="flex items-start justify-between">
+      <header className="flex items-center justify-between">
         <div>
           <p className="eyebrow">{fmtDate(t.date)} · Week {t.planWeek} of 26</p>
-          <div className="muted mt-2 flex items-center gap-2 text-[15px] font-semibold"><img className="brand-mark" src="/icons/claudio-192.png" alt="" aria-hidden />Claudio PT</div>
-          <h1 className="greeting mt-1">{greeting(hour)}, GT</h1>
+          <h1 className="greeting mt-0.5 !text-[26px]">{greeting(hour)}, GT</h1>
         </div>
-        <Link href="/settings" aria-label="Settings" className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] muted">
+        <Link href="/settings" aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] muted">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
           </svg>
         </Link>
       </header>
 
-      <TodayCallCard c={todayCall(t)} />
-      {recCard && <RecoveryWeekCard {...recCard} />}
-      <NextActionCard a={a} />
+      <RecoveryLine v={verdictV3} nums={nums} why={recoveryWhy(nums, t.flags, verdictV3)} />
+      {heads}
+      <TrainingCardView c={card} verdict={verdict} />
+      <WeekStrip days={strip} />
+      <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
+      <section className="card !py-3"><SupplementChecklist date={t.date} taken={days?.today.supplements ?? []} /></section>
+      <FooterLinks date={t.date} />
+
+      {/* v2 features switched back on in Settings → Hidden features. */}
       {story && <StoryCard s={story} />}
       {ft.recall && learn?.recall && <RecallCard l={learn.recall} />}
-      <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
       {showRunCheck && runCheck && <RunCheckInCard run={runCheck.run} initial={runCheck.checkIn} />}
       {meals && meals.checks.length > 0 && <MealChecks date={t.date} checks={meals.checks} recap={meals.recap} adherence={meals.adherence} />}
-      {bloods && <BloodsCard {...bloods} />}
-      {reds?.last?.verdict.raise && reds.last.date >= addDays(t.date, -7) ? <RedsRaiseCard text={reds.last.verdict.text} flags={reds.last.flags} doctor={reds.last.verdict.doctor} />
-        : ft.redsQuiz && reds?.due && hour >= 8 && !t.context.recoveryWeek && <RedsCheckCard />}
+      {ft.redsQuiz && reds?.due && hour >= 8 && !t.context.recoveryWeek && <RedsCheckCard />}
       {ft.todayLesson && learn?.lesson && <LessonCard l={learn.lesson} />}
-      <RecoveryRow m={t.metrics} briefing={t.briefing?.text ?? plainBriefing(t)} />
-      <TomorrowStrip t={t.tomorrow} />
-      {loops ? loops.travel.map((p) => <TravelCard key={p.trip.key} plan={p} proposal={p.proposal} />) : <TripCards trips={t.trips} today={t.date} />}
-      {ft.weighIn && w.stale && hour >= 11 && <WeighIn date={t.date} prompt={w.latest ? `Last weighed ${w.daysSince} days ago (${w.latest.kg} kg). Weigh in at the gym?` : "No weight yet. Add your next gym weigh-in?"} />}
-
-      <section className="card !py-3 space-y-3">
-        <SupplementChecklist date={t.date} taken={days?.today.supplements ?? []} />
-        {ft.drinks && <DrinksRow coffee={drinks.coffee} alcohol={drinks.alcohol} cutoff={clock(caf.cutoffMin)} />}
-      </section>
-
-      {f && (
-        <Link href="/running#forecast" className="card !py-3 flex items-center justify-between gap-2 text-sm">
-          <span><span className="muted">London forecast </span><span className="font-semibold tabular-nums">{hm(f.mid)}</span>{goal ? <span className="muted"> · goal {hm(goal.secs)}</span> : null}</span>
-          <span className="muted" aria-hidden>›</span>
-        </Link>
-      )}
-
-      {game && <Fold title="This week" sub={`${t.metrics.km.thisWeek} km`}><WeekCard g={game} races={t.races} bare /></Fold>}
-      {days && <Fold title="Last session"><LastSessionCard days={days} bare /></Fold>}
+      {ft.windDown && <NextActionCard a={a} />}
+      {ft.weighIn && t.metrics.weight.stale && hour >= 11 && <WeighIn date={t.date} prompt={t.metrics.weight.latest ? `Last weighed ${t.metrics.weight.daysSince} days ago (${t.metrics.weight.latest.kg} kg). Weigh in at the gym?` : "No weight yet. Add your next gym weigh-in?"} />}
+      {ft.drinks && <section className="card !py-3"><DrinksRow coffee={drinks.coffee} alcohol={drinks.alcohol} cutoff={clock(caf.cutoffMin)} /></section>}
 
       <UpdatedAt at={new Date().toISOString()}
         extra={`Garmin synced ${t.garminSyncedAt ? new Date(t.garminSyncedAt).toLocaleString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "never"}`} />
