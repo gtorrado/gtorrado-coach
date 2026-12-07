@@ -361,10 +361,8 @@ async function getRunningUncached(today: string): Promise<RunningDash> {
       distanceKm: schema.runnaSessions.distanceKm, completed: schema.runnaSessions.completed,
       easyPaceLimit: schema.runnaSessions.easyPaceLimit, segments: schema.runnaSessions.segments, actual: schema.runnaSessions.actual,
     }).from(schema.runnaSessions)
-      .where(and(gte(schema.runnaSessions.date, from), lte(schema.runnaSessions.date, addDays(today, 21))))
-      .orderBy(asc(schema.runnaSessions.date))
-      // v3: GT's run tweaks on top of Runna's plan.
-      .then((rs) => import("@/lib/tweaks/load").then((m) => m.overlayRunna(rs))).then((rs) => rs.filter((r) => r.date <= addDays(today, 14))),
+      .where(and(gte(schema.runnaSessions.date, from), lte(schema.runnaSessions.date, addDays(today, 14))))
+      .orderBy(asc(schema.runnaSessions.date)),
     daySummaries(from, today).catch(() => [] as DaySummary[]),
     getRaces(today),
   ]);

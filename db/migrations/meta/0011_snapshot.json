@@ -1,5 +1,5 @@
 {
-  "id": "034c9735-5923-458d-b670-3255ad0192ca",
+  "id": "d758cca4-36c1-4c41-a08a-ad3a8c7f74f1",
   "prevId": "d4ad5a08-fef1-4794-b496-31f20bc8b7f9",
   "version": "7",
   "dialect": "postgresql",
@@ -1879,18 +1879,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "warnings": {
-          "name": "warnings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "runna": {
-          "name": "runna",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payload": {
           "name": "payload",
           "type": "jsonb",
@@ -1903,13 +1891,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'active'"
-        },
-        "runna_done": {
-          "name": "runna_done",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",

@@ -6,7 +6,6 @@ import { useState } from "react";
 import type { RecoveryNum, RecoveryVerdict, StripDay, TrainingCard } from "@/lib/today/v3";
 import { shortTitle } from "@/lib/today/v3";
 import { PAIN_AREAS } from "@/lib/coach/note-kinds";
-import { TweakRunButton, type TweakRun } from "./tweaks";
 
 const TONE = { good: "text-good", warn: "text-warn", bad: "text-bad", plain: "" } as const;
 const DOT = { good: "bg-good", warn: "bg-warn", bad: "bg-bad" } as const;
@@ -46,9 +45,7 @@ export function RecoveryLine({ v, nums, why }: { v: RecoveryVerdict; nums: Recov
   );
 }
 
-export function TrainingCardView({ c, verdict, tweak }: { c: TrainingCard; verdict: string | null;
-  /** v3 step 5: today's run as planned, for the Tweak sheet (left out once it's done). */
-  tweak?: { run: TweakRun; today: string } | null }) {
+export function TrainingCardView({ c, verdict }: { c: TrainingCard; verdict: string | null }) {
   const r = c.run;
   return (
     <section className="card space-y-2.5">
@@ -65,7 +62,7 @@ export function TrainingCardView({ c, verdict, tweak }: { c: TrainingCard; verdi
           {r.done && verdict && <p className="text-sm">{verdict} <Link href="/running" className="text-accent text-xs font-medium">Review ›</Link></p>}
           {r.preFuel && <p className="text-sm"><span className="muted">⛽ </span>{r.preFuel}</p>}
           {r.duringFuel && <p className="text-sm"><span className="muted">⛽ </span>{r.duringFuel}</p>}
-          <div className="flex flex-wrap gap-x-4 [&>ul]:order-last [&>ul]:basis-full"><Why lines={[r.why]} />{tweak && !r.done && <TweakRunButton run={tweak.run} today={tweak.today} />}</div>
+          <Why lines={[r.why]} />
         </div>
       )}
       {c.gym && (
@@ -87,7 +84,7 @@ export function TrainingCardView({ c, verdict, tweak }: { c: TrainingCard; verdi
 
 const runIcon = (kind: string) => (kind === "long" ? "L" : ["intervals", "tempo", "threshold", "race"].includes(kind) ? "Q" : "E");
 
-export function WeekStrip({ days, today }: { days: StripDay[]; today?: string }) {
+export function WeekStrip({ days }: { days: StripDay[] }) {
   const [sel, setSel] = useState<string | null>(null);
   const d = days.find((x) => x.date === sel) ?? null;
   return (
@@ -113,10 +110,7 @@ export function WeekStrip({ days, today }: { days: StripDay[]; today?: string })
           {d.gym && <p>🏋️ {d.gym}{d.done.gym ? " ✓" : ""}</p>}
           {d.travel && <p>✈️ {d.travel}</p>}
           {!d.run && !d.gym && !d.travel && <p className="muted">Rest day.</p>}
-          <div className="flex gap-4">
-            {d.run && !d.done.run && today && <TweakRunButton run={{ date: d.date, title: d.run.title, kind: d.run.kind, km: null }} today={today} label="Tweak run" />}
-            {d.gym && <Link href="/strength" className="text-accent text-xs font-medium">Open in Strength ›</Link>}
-          </div>
+          {d.gym && <Link href="/strength" className="text-accent text-xs font-medium">Open in Strength ›</Link>}
         </div>
       )}
       <p className="muted mt-1.5 text-[11px]">E easy · Q quality · L long</p>

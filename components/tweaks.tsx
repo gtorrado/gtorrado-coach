@@ -1,120 +1,21 @@
 "use client";
 /**
- * v3 step 5: tweak anything. The run sheet (move, shorten, easy, skip) with the rule check and the consequence
- * preview before confirming; the "What changed" card with Undo and "Done in Runna"; Swap and Short on time in the gym.
+ * v3 step 5: gym tweaks. The "What changed" card with Undo; Swap and Short on time in the gym view.
+ * Runs aren't tweaked in the app: Runna holds the pen on the running plan.
  */
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Check } from "@/lib/tweaks/rules";
 import type { TweakView } from "@/lib/tweaks/load";
 import { swapOptions } from "@/lib/tweaks/swaps";
-
-export type TweakRun = { date: string; title: string; kind: string; km: number | null };
-type Mode = "run-move" | "run-shorten" | "run-easy" | "run-skip";
 
 const send = async (body: unknown) => {
   const r = await fetch("/api/tweaks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return r?.ok ? r.json().catch(() => null) : null;
 };
-const dow = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
-const add = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const name = (t: string) => t.split(" - ").pop()!.trim();
-
-/** A "Tweak" link that opens the run sheet. */
-export function TweakRunButton({ run, today, label = "Tweak" }: { run: TweakRun; today: string; label?: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="text-accent text-xs font-medium">{label}</button>
-      {open && <RunTweakSheet run={run} today={today} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-export function RunTweakSheet({ run, today, onClose, demo }: { run: TweakRun; today: string; onClose: () => void;
-  /** Screenshots only: open on a choice with its check already made. */
-  demo?: { mode: Mode; to?: string; check: Check } }) {
-  const router = useRouter();
-  const [mode, setMode] = useState<Mode | null>(demo?.mode ?? null);
-  const [to, setTo] = useState<string | null>(demo?.to ?? null);
-  const [km, setKm] = useState<string>(run.km ? String(Math.max(3, Math.round(run.km * 0.7))) : "");
-  const [check, setCheck] = useState<Check | null>(demo?.check ?? null);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<TweakView | null>(null);
-  const tweak = mode === "run-move" ? (to ? { kind: mode, run: { date: run.date, title: run.title }, to } : null)
-    : mode === "run-shorten" ? (Number(km) > 0 ? { kind: mode, run: { date: run.date, title: run.title }, km: Number(km) } : null)
-    : mode ? { kind: mode, run: { date: run.date, title: run.title } } : null;
-  const key = JSON.stringify(tweak);
-  useEffect(() => {
-    if (demo) return;
-    setCheck(null);
-    if (!tweak) return;
-    const t = setTimeout(() => { send({ action: "preview", tweak }).then((d) => setCheck(d?.check ?? null)); }, 250);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", k); document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; };
-  }, [onClose]);
-  async function confirm() {
-    setBusy(true);
-    const d = await send({ action: "create", tweak });
-    setBusy(false);
-    if (d?.tweak) { setDone(d.tweak); router.refresh(); }
-  }
-  const days = Array.from({ length: 7 }, (_, i) => add(today, i)).filter((d) => d !== run.date);
-  const MODES: [Mode, string][] = [["run-move", "Move"], ["run-shorten", "Shorten"], ...(run.kind !== "easy" ? [["run-easy", "Easy"] as [Mode, string]] : []), ["run-skip", "Skip"]];
-  return createPortal(
-    <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label={`Tweak ${name(run.title)}`} onClick={onClose}>
-      <div className="sheet space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto mb-1 h-1.5 w-10 rounded-full bg-[var(--line)]" />
-        <div>
-          <div className="eyebrow !text-[11px]">Tweak · {dow(run.date)}{run.km ? ` · ${run.km} km` : ""}</div>
-          <h2 className="text-[19px] leading-snug" style={{ fontFamily: "var(--serif)" }}>{name(run.title)}</h2>
-        </div>
-        {done ? <Changed t={done} onUndone={onClose} /> : (
-          <>
-            <div className="seg grid gap-1 rounded-full p-1" style={{ gridTemplateColumns: `repeat(${MODES.length}, 1fr)` }}>
-              {MODES.map(([m, l]) => <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-full py-1.5 text-sm font-medium ${m === mode ? "seg-on" : "muted"}`}>{l}</button>)}
-            </div>
-            {mode === "run-move" && (
-              <div className="grid grid-cols-6 gap-1.5">
-                {days.map((d) => <button key={d} type="button" onClick={() => setTo(d)} className={`rounded-xl border line py-1.5 text-sm ${to === d ? "bg-accent border-transparent text-white" : ""}`}>{dow(d)}<span className="block text-[11px] opacity-70">{Number(d.slice(8))}</span></button>)}
-              </div>
-            )}
-            {mode === "run-shorten" && (
-              <label className="flex items-center gap-2 text-sm">To <input type="number" inputMode="decimal" min={1} max={50} value={km} onChange={(e) => setKm(e.target.value)} className="w-20 rounded-xl border line p-2 tabular-nums" /> km</label>
-            )}
-            {tweak && !check && <p className="muted text-sm">Checking the plan…</p>}
-            {check && (
-              <div className="space-y-2">
-                {check.warnings.length > 0 && <ul className="space-y-1 text-sm">{check.warnings.map((w) => <li key={w} className="text-warn">⚠︎ {w}</li>)}</ul>}
-                <div className="rounded-2xl bg-[var(--fill)] p-3">
-                  <div className="eyebrow !text-[11px]">What changes</div>
-                  <ul className="mt-1 space-y-1 text-sm">{check.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-                  {check.runna && <p className="muted mt-2 text-xs">{check.runna}</p>}
-                </div>
-                <button type="button" disabled={busy} onClick={confirm} className="bg-accent w-full rounded-full py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-                  {check.warnings.length ? "Do it anyway" : "Confirm"}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-/** One tweak: what changed and why, Runna instruction with "Done in Runna", and Undo while it's under 24 h old. */
+/** One tweak: what changed and why, and Undo while it's under 24 h old. */
 export function Changed({ t, onUndone }: { t: TweakView; onUndone?: () => void }) {
   const router = useRouter();
   const [status, setStatus] = useState(t.status);
-  const [runna, setRunna] = useState(t.runnaDone);
   const [busy, setBusy] = useState(false);
   async function undo() {
     setBusy(true);
@@ -127,12 +28,6 @@ export function Changed({ t, onUndone }: { t: TweakView; onUndone?: () => void }
     <div className="space-y-1.5">
       <p className="font-medium leading-snug">✓ {t.title}</p>
       <ul className="space-y-0.5 text-sm">{t.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-      {t.runna && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={runna} onChange={(e) => { setRunna(e.target.checked); send({ action: "runna", id: t.id, done: e.target.checked }); }} className="mt-0.5 h-4 w-4 accent-[var(--accent)]" />
-          <span className={runna ? "muted line-through" : ""}>{t.runna} <span className="muted">Done in Runna</span></span>
-        </label>
-      )}
       {t.undo && <button type="button" disabled={busy} onClick={undo} className="rounded-full border line px-3 py-1 text-xs font-medium">Undo</button>}
     </div>
   );
@@ -214,9 +109,3 @@ export function SwapExercise({ date, exercise }: { date: string; exercise: strin
   );
 }
 
-/** Screenshots only: the run sheet, open when the page's hash is #tweak-sheet. */
-export function DemoTweakSheet(p: { run: TweakRun; today: string; demo: { mode: Mode; to?: string; check: Check } }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { setOpen(location.hash === "#tweak-sheet"); }, []);
-  return open ? <RunTweakSheet {...p} onClose={() => setOpen(false)} /> : null;
-}

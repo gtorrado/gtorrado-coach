@@ -14,7 +14,6 @@ import { getBloods } from "@/lib/food/load";
 import { fitToTime } from "@/lib/workout-time";
 import { createProposal, type ProposalView } from "@/lib/proposals";
 import type { StrengthPlan } from "@/lib/strength-plan";
-import { overlayRunna } from "@/lib/tweaks/load";
 import { headsUps, type HeadsUp, type HeadsUpCtx, type HRun } from "./rules";
 
 const LEGS = ["lower", "full", "a", "b", "one", "home-legs"];
@@ -40,8 +39,7 @@ export function gymContext(plan: StrengthPlan | null, today: string): Pick<Heads
 export async function headsUpContext(today: string, hour: number, plan: StrengthPlan | null): Promise<HeadsUpCtx> {
   const from = addDays(today, -14), to = addDays(today, 8);
   const [runna, checks, garminRuns, strength, days, events, races, shoeList, bloods, body] = await Promise.all([
-    db().select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, addDays(from, -7)), lte(schema.runnaSessions.date, addDays(to, 7))))
-      .then(overlayRunna).then((rs) => rs.filter((r) => r.date >= from && r.date <= to)).catch(() => []),
+    db().select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, from), lte(schema.runnaSessions.date, to))).catch(() => []),
     reviewCheckIns(from, today).catch(() => ({} as Awaited<ReturnType<typeof reviewCheckIns>>)),
     activities(from, today, "running", 60).catch(() => []),
     activities(addDays(today, -35), today, "strength", 20).catch(() => []),

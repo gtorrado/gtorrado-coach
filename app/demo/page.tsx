@@ -23,8 +23,7 @@ import { DoneSheetPreview } from "@/components/done-sheet-preview";
 import { BriefingSwitch } from "@/components/briefing-switch";
 import { FooterLinks, HeadsUpCard, RecoveryLine, TrainingCardView, WeekStrip } from "@/components/today-v3";
 import { headsUps, type HeadsUpCtx } from "@/lib/headsup/rules";
-import { ChangesCard, DemoTweakSheet, SwapExercise } from "@/components/tweaks";
-import { checkRunTweak, type PlanRun } from "@/lib/tweaks/rules";
+import { ChangesCard, SwapExercise } from "@/components/tweaks";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
 import { briefingPush } from "@/lib/notify";
 import { SupplementChecklist } from "@/components/supplements";
@@ -69,8 +68,8 @@ export default function Demo() {
           return (<>
             <header><p className="eyebrow">Monday 7 Dec · Week 7 of 26</p><h1 className="greeting mt-0.5 !text-[26px]">Good morning, GT</h1></header>
             <RecoveryLine v={v} nums={nums} why={recoveryWhy(nums, [], v)} />
-            <TrainingCardView c={card} verdict={null} tweak={{ run: { date: "2026-12-07", title: "W7 Mon Intervals - K200s", kind: "intervals", km: 12 }, today: "2026-12-07" }} />
-            <WeekStrip days={strip} today="2026-12-07" />
+            <TrainingCardView c={card} verdict={null} />
+            <WeekStrip days={strip} />
             <section className="card !py-3"><SupplementChecklist date="2026-12-07" taken={["creatine"]} /></section>
             <FooterLinks date="2026-12-07" />
             <div id="v3-long"><TrainingCardView c={long} verdict={null} /></div>
@@ -79,21 +78,12 @@ export default function Demo() {
       </div>
       <div id="v3-step5" className="space-y-3">
         {(() => {
-          const W: PlanRun[] = [
-            { date: "2026-12-07", title: "W7 Mon Intervals - K200s", kind: "intervals", km: 12 }, { date: "2026-12-08", title: "W7 Tue Easy Run", kind: "easy", km: 10 },
-            { date: "2026-12-09", title: "W7 Wed Tempo - Over and Unders", kind: "tempo", km: 12 }, { date: "2026-12-10", title: "W7 Thu Easy Run", kind: "easy", km: 10 },
-            { date: "2026-12-12", title: "W7 Sat Long Run - 25km", kind: "long", km: 25 },
-          ];
-          const tw = { kind: "run-move" as const, run: { date: W[2].date, title: W[2].title }, to: "2026-12-11" };
-          const check = checkRunTweak(W, tw, "2026-12-07");
-          check.lines.push("Strength: Lower moves from Wednesday to Thursday.");
           const at = new Date().toISOString();
           return (<>
-            <DemoTweakSheet run={{ ...W[2], km: 12 }} today="2026-12-07" demo={{ mode: "run-move", to: "2026-12-11", check }} />
             <div id="v3-changes">
               <ChangesCard tweaks={[
-                { id: 1, date: "2026-12-09", kind: "run-move", title: "Over and Unders: Wednesday → Thursday", lines: ["Over and Unders moves from Wednesday to Thursday.", "Strength: Lower moves from Wednesday to Tuesday."], warnings: [], runna: 'In Runna: open "Over and Unders" on Wednesday → ⋯ → Move, and pick Thursday.', status: "active", runnaDone: false, createdAt: at, undo: true },
-                { id: 2, date: "2026-12-08", kind: "gym-swap", title: "Swapped: Back squat → Hack squat", lines: ["Keeps the point: same heavy bilateral pattern, easier to set up.", "Back squat stays in the plan for next time."], warnings: [], runna: null, status: "active", runnaDone: false, createdAt: at, undo: true },
+                { id: 1, date: "2026-12-07", kind: "gym-week", title: "Strength week of 7 Dec changed", lines: ["Lower moves from Wednesday to Thursday."], status: "active", createdAt: at, undo: true },
+                { id: 2, date: "2026-12-08", kind: "gym-swap", title: "Swapped: Back squat → Hack squat", lines: ["Keeps the point: same heavy bilateral pattern, easier to set up.", "Back squat stays in the plan for next time."], status: "active", createdAt: at, undo: true },
               ]} />
             </div>
             <section id="v3-swap" className="card">

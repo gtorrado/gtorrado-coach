@@ -134,9 +134,9 @@ export default async function Today() {
 
       <RecoveryLine v={verdictV3} nums={nums} why={recoveryWhy(nums, t.flags, verdictV3)} />
       {heads}
-      <TrainingCardView c={card} verdict={verdict} tweak={run && !run.completed ? { run: { date: t.date, title: run.title, kind: run.kind, km: run.distanceKm }, today: t.date } : null} />
+      <TrainingCardView c={card} verdict={verdict} />
       <ChangesCard tweaks={changes} />
-      <WeekStrip days={strip} today={t.date} />
+      <WeekStrip days={strip} />
       <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
       <section className="card !py-3"><SupplementChecklist date={t.date} taken={days?.today.supplements ?? []} /></section>
       <FooterLinks date={t.date} />

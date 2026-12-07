@@ -20,8 +20,7 @@ import { prescribeTarget, type PastSession } from "./strength/progression";
 import { hevyKey, hevyOverrides, syncHevyIfStale } from "./hevy/api";
 import { isRecoveryWeek } from "./loops/recovery-week";
 import { hevyNames, type HevyName } from "./hevy/names";
-import { activeGymTweaks, overlayRuns } from "./tweaks/load";
-import type { RunTweak } from "./tweaks/rules";
+import { activeGymTweaks } from "./tweaks/load";
 
 export type DayMode = "gym" | "home" | "off";
 export type SessionKind = "lower" | "upper" | "full" | "a" | "b" | "one" | "home-legs" | "home-upper";
@@ -430,12 +429,10 @@ export type SeasonData = { runs: Record<string, Run>; mobility: Record<string, s
   recoveryWeeks?: string[] };
 
 /** Runs, Runna stretch sessions, done sessions and GT's saved weeks between two dates. */
-export async function loadSeasonData(from: string, to: string, today: string, extraTweaks: RunTweak[] = []): Promise<SeasonData & { acts: ActivitySummary[] }> {
+export async function loadSeasonData(from: string, to: string, today: string): Promise<SeasonData & { acts: ActivitySummary[] }> {
   const [runs, acts, saved, loops] = await Promise.all([
-    // v3: GT's run tweaks (moves, swaps, skips) on top of Runna's plan, so strength re-plans around them.
     db().select({ date: schema.runnaSessions.date, kind: schema.runnaSessions.kind, title: schema.runnaSessions.title, km: schema.runnaSessions.distanceKm }).from(schema.runnaSessions)
-      .where(and(gte(schema.runnaSessions.date, addDays(from, -28)), lte(schema.runnaSessions.date, addDays(to, 7)))).orderBy(asc(schema.runnaSessions.date))
-      .then((rs) => overlayRuns(rs, extraTweaks)).then((rs) => rs.filter((r) => r.date <= to)),
+      .where(and(gte(schema.runnaSessions.date, addDays(from, -28)), lte(schema.runnaSessions.date, to))).orderBy(asc(schema.runnaSessions.date)),
     activities(addDays(today, -60), today, "strength", 60).catch(() => [] as ActivitySummary[]),
     db().select().from(schema.settings).where(and(gte(schema.settings.key, KEY(addDays(from, -7))), lte(schema.settings.key, KEY(to)))).catch(() => []),
     import("./loops/load").then((m) => m.loopSettings()).catch(() => ({ recoveryWeeks: [] as string[] })),
