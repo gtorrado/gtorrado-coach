@@ -28,8 +28,6 @@ export type HeadsUpCtx = {
   raceShoe: { name: string; km: number } | null;
   bloodsDue: string | null;
   weightTrend: null | { pctPerWeek: number };
-  /** v3 step 8: the gel GT's gut likes best, from the gel log (null = none rated 7+ yet). */
-  gel?: string | null;
 };
 
 export type HeadsUp = {
@@ -161,10 +159,10 @@ export const RULES: Rule[] = [
       const r = c.runs.find((x) => x.date === add(c.date, 1) && !x.done && (x.km ?? 0) >= 16);
       if (!r) return null;
       const n = Math.max(2, Math.round(((r.km ?? 16) * 5.3) / 40));
-      return { title: `Pack ${n} ${c.gel ? `${c.gel.replace(/ gel$/i, "")} gels` : "gels"} + electrolyte for ${short(r.title)}`,
+      return { title: `Pack ${n} gels + electrolyte for ${short(r.title)}`,
         why: ["Runs over 90 minutes drain glycogen; 60-90 g of carbs an hour keeps the pace in the last third.",
           "Every long run is gut training for race day: same gels, same timings.", "Put them by the door tonight so the morning is automatic."],
-        action: { label: "See the gel plan", href: "/nutrition#gels" } };
+        action: { label: "See the gel plan", href: "/nutrition" } };
     },
   },
   {

@@ -23,7 +23,7 @@ Week numbers follow the live Runna plan (week 1 = Mon 26 Oct 2026). Targets: sub
 | Wed 23 Dec (week 9) | 25 km easy long run in Portugal. |
 | **Sat 26 Dec** | **São Silvestre de Lisboa 10K: fitness check.** Runna target 4:00–4:05/km (40:00–40:50), a controlled effort inside the block, not all-out; Garmin predicts 39:27. Approximate marathon equivalents today (Daniels VDOT, full endurance assumed): 37:00 ≈ 2:50, 38:10 ≈ 2:56, 39:30 ≈ 3:02. With 4 months of build left, ~38:30 or faster says sub-2:50 is on track; Cascais is the real check. |
 | Week 10 (28 Dec – 3 Jan) | Recovery week. Easy 14 km Mon 28 (Lisbon), then the ski trip (Geneva, 29 Dec – 3 Jan). No prescribed strength. Ski conservatively (knee and ankle). Back to training Mon 4 Jan. |
-| Early Jan | InBody rescan. Buy 3–4 Beet It Nitrate 400 shots. Brand #3 gel: Maurten Gel 100. |
+| Early Jan | InBody rescan. Buy 3–4 Beet It Nitrate 400 shots. Decide SiS Beta Fuel vs PF 30 by mid-Feb. |
 | Mid-Jan | Rebuy vitamin D (180-tablet bottle runs out). |
 | Sat 16 or 23 Jan (weeks 12–13) | Test a Nitrate 400 shot 2–3 h before a long run (gut tolerance). |
 | Weeks 11–13 | 2–3 marathon-pace segments in the Adios Pro 4. |

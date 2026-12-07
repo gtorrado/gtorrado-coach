@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
 import { StrengthPlanner } from "@/components/strength-sheet";
 import { CoachMemory } from "@/components/coach-memory";
-import { GelLog } from "@/components/fuel";
 import { RaceFuelCard, RunFuelCard, SweatCard } from "@/components/fuel-cards";
-import { bestGel, gelSummary, racePlans, runFuel, type GelEntry } from "@/lib/fuel/plan";
+import { racePlans, runFuel } from "@/lib/fuel/plan";
 import { applyChange, deletedItems, EMPTY, mergeMemory, swapItems, topReasons } from "@/lib/coach-memory";
 import { NoteComposer } from "@/components/note-composer";
 import { DayPlanCard } from "@/components/meals";
@@ -90,23 +89,16 @@ export default function Demo() {
       </div>
       <div id="v3-step8" className="space-y-3">
         {(() => {
-          // Step 8: Fuel. Run fuel, the gel log, race plans and the sweat calculator.
+          // Step 8: Fuel. Run fuel, race plans and the sweat calculator.
           const runs = [
             { date: "2026-12-07", kind: "intervals", title: "W7 Mon Intervals - K200s", distanceKm: 12 },
             { date: "2026-12-08", kind: "easy", title: "12km Easy Run", distanceKm: 12 },
             { date: "2026-12-11", kind: "long", title: "W7 Fri Long Run - 25km", distanceKm: 25 },
           ];
-          const gels: GelEntry[] = [
-            { id: 2, date: "2026-12-04", product: "beta-fuel", gph: 60, gut: 8, note: "3 gels, fine until the last 5 km" },
-            { id: 1, date: "2026-11-28", product: "beta-fuel", gph: 60, gut: 8, note: null },
-            { id: null, date: "2026-11-21", product: "beta-fuel", gph: null, gut: 9, note: "from a run check-in" },
-          ];
-          const sum = gelSummary(gels);
           return (<>
-            <header><h1 className="large-title">Fuel</h1><p className="muted text-sm">Run fuel, gels and race plans · no nuts</p></header>
+            <header><h1 className="large-title">Fuel</h1><p className="muted text-sm">Run fuel and race plans · no nuts</p></header>
             <RunFuelCard today="2026-12-07" items={runFuel("2026-12-07", runs, () => 7)} />
-            <GelLog today="2026-12-07" entries={gels} summary={sum} />
-            {racePlans(75.3, 1.0, bestGel(sum), 10200).map((r) => <RaceFuelCard key={r.key} r={r} today="2026-12-07" />)}
+            {racePlans(75.3, 1.0, 10200).map((r) => <RaceFuelCard key={r.key} r={r} today="2026-12-07" />)}
             <SweatCard sweat={{ date: "2026-12-05", rateLph: 1.0, tempC: 7 }} runs={[]} weightKg={75.3} longMin={133} goal={10200} />
           </>);
         })()}

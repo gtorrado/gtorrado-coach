@@ -12,7 +12,6 @@ export type GutProduct = { key: string; name: string; carbsG: number; water: "ne
 export const GUT_PRODUCTS: GutProduct[] = [
   { key: "beta-fuel", name: "SiS Beta Fuel gel", carbsG: 40, water: "less water", note: "2:1 glucose-fructose" },
   { key: "pf30", name: "Precision PF 30 gel", carbsG: 30, water: "needs water" },
-  { key: "maurten-100", name: "Maurten Gel 100", carbsG: 25, water: "less water", note: "hydrogel, gentle on the gut" },
   { key: "sis-isotonic", name: "SiS GO Isotonic gel", carbsG: 22, water: "less water", note: "isotonic: no water needed" },
   { key: "drink", name: "Sports drink (500 ml)", carbsG: 30, water: "drink" },
   { key: "other", name: "Something else", carbsG: 25, water: "needs water" },

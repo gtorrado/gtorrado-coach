@@ -47,7 +47,7 @@ export function FoodInsights({ week, nextLong: nl, longMin, plan, gut, sweat, ru
               <p className="muted text-xs">From your test on {shortDate(sweat.date)}{sweat.tempC != null ? ` at ${sweat.tempC} °C` : ""}. Hotter days push it up.</p>
               {longMin && <ul className="space-y-1">{fluidPlan(sweat.rateLph, w.forTargets, longMin, "Next long run").lines.map((l) => <li key={l}>{l}</li>)}</ul>}
               <div><ul className="space-y-1">{londonPlan(sweat.rateLph, w.forTargets, goal).lines.map((l) => <li key={l}>{l}</li>)}</ul></div>
-              <p className="muted text-xs">Gels that need less water: Maurten Gel 100, SiS GO Isotonic. A soft flask only beyond ~25 km.</p>
+              <p className="muted text-xs">Gels that need less water: SiS Beta Fuel, SiS GO Isotonic. A soft flask only beyond ~25 km.</p>
             </>
           ) : <p>Garmin estimated about 1 L/h on the 23 km on 28 Nov. A proper test sets your London fluid and sodium plan.</p>}
           <SweatTestForm runs={runs} bare />

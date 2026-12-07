@@ -11,35 +11,31 @@ import { drinkInsight, redsState, sweatRuns, sweatTests } from "@/lib/food/load"
 import { caffeine } from "@/lib/food/drinks";
 import { planWeek } from "@/lib/dates";
 import { getFeatures } from "@/lib/features";
-import { bestGel, gelSummary, racePlans, runFuel } from "@/lib/fuel/plan";
-import { gelEntries } from "@/lib/fuel/load";
-import { GelLog } from "@/components/fuel";
+import { racePlans, runFuel } from "@/lib/fuel/plan";
 import { RaceFuelCard, RunFuelCard, SweatCard } from "@/components/fuel-cards";
 
 export const dynamic = "force-dynamic";
 
-/** v3 step 8: Fuel. Run fuel, the gel log, race fuelling plans and the sweat-rate calculator. The rest of the old Food
+/** v3 step 8: Fuel. Run fuel, race fuelling plans and the sweat-rate calculator. The rest of the old Food
  * tab (day targets, meal plan and logging, shopping list, coffee and drinks) is behind Hidden features → Food tab extras. */
 export default async function Fuel() {
   const d = await getFood();
-  const [m, ft, gels, tests, runs] = await Promise.all([
-    getMetrics(d.today), getFeatures(), gelEntries(d.today).catch(() => []), sweatTests().catch(() => []), sweatRuns(d.today).catch(() => []),
+  const [m, ft, tests, runs] = await Promise.all([
+    getMetrics(d.today), getFeatures(), sweatTests().catch(() => []), sweatRuns(d.today).catch(() => []),
   ]);
   const w = m.weight;
   const goal = m.targets.marathon.find((x) => x.key === "goal")?.secs ?? 10200;
-  const summary = gelSummary(gels);
   const sweat = tests[0] ?? null;
   const longMin = d.nextLong?.distanceKm ? Math.round(d.nextLong.distanceKm * 5.33) : null;
   return (
     <div className="space-y-3 pb-6">
       <header>
         <h1 className="large-title">Fuel</h1>
-        <p className="muted text-sm">Run fuel, gels and race plans · no nuts</p>
+        <p className="muted text-sm">Run fuel and race plans · no nuts</p>
       </header>
 
       <RunFuelCard today={d.today} items={runFuel(d.today, d.runs, planWeek)} />
-      <GelLog today={d.today} entries={gels} summary={summary} />
-      {racePlans(w.forTargets, sweat?.rateLph ?? null, bestGel(summary), goal).map((r) => <RaceFuelCard key={r.key} r={r} today={d.today} />)}
+      {racePlans(w.forTargets, sweat?.rateLph ?? null, goal).map((r) => <RaceFuelCard key={r.key} r={r} today={d.today} />)}
       <SweatCard sweat={sweat} runs={runs} weightKg={w.forTargets} longMin={longMin} goal={goal} />
 
       {ft.foodExtras && <Extras d={d} m={m} goal={goal} longMin={longMin} />}

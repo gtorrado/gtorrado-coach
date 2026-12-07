@@ -87,7 +87,7 @@ Cheap upgrade: extra grains or sweet potato rather than double protein.
   - Beta Fuel ×3 (~60 g/h) planned for Sat 28 Nov, 23 km easy: **result not reported yet.**
   - Next: Beta Fuel ×3 on Fri 4 Dec (23 km block).
   - Then brand #2 **Precision PF 30** (check label for nuts) from Sat 12 Dec (24 km), 4 gels at ~25/55/85/115 min.
-  - Brand #3 Maurten Gel 100 in January.
+  - No Maurten (GT tried it and doesn't like it, 7 Dec 2026): the race gel is SiS Beta Fuel or Precision PF 30.
   - Pick the race gel by mid-February; rehearse it in the 30–38 km race-practice runs.
 - **Hydration and sodium:** GT doesn't like carrying water. Garmin estimated **2.1 L sweat loss on the 23 km (2 h 12 min, 6 °C), ~1 L/h**; indoor spin ~0.9 L/h. He's a heavy sweater, so long runs need sodium in the fuel or drinks. **The formal sweat-rate test** (nude weigh before and after a ~60-min run, account for fluid) is still to be reported; it sets the London fluid and sodium plan. For runs over 25 km, use fountain routes or a soft flask, and an electrolyte tab in the bottle.
 

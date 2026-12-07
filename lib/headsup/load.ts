@@ -2,7 +2,6 @@
  * v3 step 4: gathers what the heads-up rules need, then creates the proposal behind any card whose action changes
  * the plan (deduped per rule and day, so a reload doesn't make a second one).
  */
-import { packGel } from "../fuel/load";
 import { and, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { activities, daySummaries } from "@/lib/garmin";
@@ -39,7 +38,7 @@ export function gymContext(plan: StrengthPlan | null, today: string): Pick<Heads
 
 export async function headsUpContext(today: string, hour: number, plan: StrengthPlan | null): Promise<HeadsUpCtx> {
   const from = addDays(today, -14), to = addDays(today, 8);
-  const [runna, checks, garminRuns, strength, days, events, races, shoeList, bloods, body, gel] = await Promise.all([
+  const [runna, checks, garminRuns, strength, days, events, races, shoeList, bloods, body] = await Promise.all([
     db().select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, from), lte(schema.runnaSessions.date, to))).catch(() => []),
     reviewCheckIns(from, today).catch(() => ({} as Awaited<ReturnType<typeof reviewCheckIns>>)),
     activities(from, today, "running", 60).catch(() => []),
@@ -50,7 +49,6 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
     shoes(today).catch(() => []),
     getBloods().catch(() => null),
     bodyEntries(today).catch(() => []),
-    packGel(today).catch(() => null),
   ]);
   const runs: HRun[] = runna.filter((r) => !["stretch", "strength"].includes(r.kind)).map((r) => {
     const reps = r.completed ? repReview(r.segments, r.actual?.laps) : [];
@@ -67,7 +65,7 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
   const race = shoeList.find((s) => s.shoe.race);
   const pct = weeklyPct(bodyTrend(body, today));
   return {
-    date: today, hour, runs, gel,
+    date: today, hour, runs,
     garminRuns: garminRuns.map((a) => ({ date: (a.start_local ?? "").slice(0, 10), km: a.distance_km ?? 0, backpack: Boolean(checks[a.id]?.backpack ?? checks[a.id]?.backpackDetected) })),
     ...gymContext(plan, today),
     primerLog: strength.filter((a) => a.description).map((a) => ({ date: (a.start_local ?? "").slice(0, 10), primer: /ankle/i.test(a.description ?? "") })),

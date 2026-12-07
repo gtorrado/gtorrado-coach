@@ -103,7 +103,7 @@ Consultation format: interactive rounds of multiple-choice questions, then the p
   - Fri 4: 23 km block early (~6:30–7:00), Beta Fuel ×3, porridge recovery, Carbone work lunch 13:00 (pasta + main + bread, 2 drinks), Eurostar 18:01, Paris dinner with a carb main.
   - Sat 5 Paris: easy 12, Bouillon Pigalle 14:30, Chez Fernand 19:00, ~3 drinks max. Back Sun 6 at 12:30.
 - **Ocado Sun 29:** breakfast staples, bagels ×1, white sourdough ×2, rice cakes, dates, Lucozade ×3, electrolyte tabs, biltong ×6, salmon, 5% mince, eggs, rice, pasta, potatoes, soup veg, grapes, 90% chocolate.
-- **Gel #2:** Precision PF 30 (2:1 maltodextrin:fructose; check label for nuts) from Sat 12 Dec (24 km), 4 gels (~60 g/h). Maurten Gel 100 as brand #3 in January.
+- **Gel #2:** Precision PF 30 (2:1 maltodextrin:fructose; check label for nuts) from Sat 12 Dec (24 km), 4 gels (~60 g/h). No Maurten (GT doesn't like it): race gel is SiS or PF 30.
 - **Next consultation:** Thu 3 Dec (Friday is long run + travel). Review the Sat 28 gel log and sweat rate, and weights.
 
 ### Tue 1 Dec 2026: data refresh + coach-app decisions (no consultation)
