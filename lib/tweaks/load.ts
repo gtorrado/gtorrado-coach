@@ -4,9 +4,10 @@
  * Undo for 24 h; the history stays. Runs are never tweaked here: Runna holds the pen on the running plan.
  */
 import { cache } from "react";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { canUndo } from "./rules";
+import { canUndo, strengthDiff, UNDO_MS } from "./rules";
+import type { SavedWeek, SeasonData } from "@/lib/strength-plan";
 
 export type TweakRow = typeof schema.tweaks.$inferSelect;
 export type TweakView = Pick<TweakRow, "id" | "date" | "kind" | "title" | "lines" | "status"> & { createdAt: string; undo: boolean };
@@ -30,6 +31,48 @@ export async function createGymTweak(kind: "gym-time" | "gym-swap" | "gym-week",
   return view(row);
 }
 
+/**
+ * One "What changed" entry per week, however many taps it took: the change from the week as it was before the first
+ * tap (within the undo window) to the week now. Earlier entries for that week are marked "merged"; if the taps cancel
+ * out, nothing shows. Undo puts the week back to before the first tap.
+ */
+export async function recordWeekChange(week: string, today: string, data: SeasonData, prev: SavedWeek | null, next: SavedWeek | null): Promise<void> {
+  const { buildWeek } = await import("@/lib/strength-plan");
+  const since = new Date(Date.now() - UNDO_MS);
+  const open = await db().select().from(schema.tweaks)
+    .where(and(eq(schema.tweaks.kind, "gym-week"), eq(schema.tweaks.date, week), eq(schema.tweaks.status, "active"), gte(schema.tweaks.createdAt, since)))
+    .orderBy(asc(schema.tweaks.id));
+  const first = open[0];
+  const before = first ? ((first.payload.before as SavedWeek | null) ?? null) : prev;
+  const shape = (s: SavedWeek | null) => {
+    const saved = { ...data.saved };
+    if (s) saved[week] = s; else delete saved[week];
+    return buildWeek(week, today, { ...data, saved }).days.filter((x) => x.date >= today && !x.done).map((x) => ({ date: x.date, title: x.title }));
+  };
+  const lines = strengthDiff(shape(before), shape(next));
+  if (open.length) await db().update(schema.tweaks).set({ status: "merged", undoneAt: new Date() }).where(inArray(schema.tweaks.id, open.map((r) => r.id)));
+  if (lines.length) {
+    const label = new Date(`${week}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    await db().insert(schema.tweaks).values({ date: week, kind: "gym-week", title: `Strength week of ${label} changed`, lines, payload: { week, before, after: next } });
+  }
+}
+
+/** Weeks with more than one open entry (from before entries were merged): merge them into one, once. */
+async function mergeOpenWeeks(): Promise<void> {
+  const since = new Date(Date.now() - UNDO_MS);
+  const rows = await db().select({ id: schema.tweaks.id, date: schema.tweaks.date }).from(schema.tweaks)
+    .where(and(eq(schema.tweaks.kind, "gym-week"), eq(schema.tweaks.status, "active"), gte(schema.tweaks.createdAt, since)));
+  const weeks = [...new Set(rows.map((r) => r.date))].filter((w) => rows.filter((r) => r.date === w).length > 1);
+  if (!weeks.length) return;
+  const { loadSeasonData } = await import("@/lib/strength-plan");
+  const { addDays, londonDate } = await import("@/lib/dates");
+  const today = londonDate();
+  for (const w of weeks) {
+    const data = await loadSeasonData(w, addDays(w, 6), today);
+    await recordWeekChange(w, today, data, null, data.saved[w] ?? null);
+  }
+}
+
 /** Undo within 24 h. A gym-week tweak puts the week back as it was. */
 export async function undoTweak(id: number): Promise<TweakView | null> {
   const [r] = await db().select().from(schema.tweaks).where(eq(schema.tweaks.id, id));
@@ -44,10 +87,11 @@ export async function undoTweak(id: number): Promise<TweakView | null> {
 
 /** Tweaks from the last 24 h (Today's "What changed" card) and the history (Settings), newest first. */
 export async function recentTweaks(hours = 24): Promise<TweakView[]> {
-  const rows = await db().select().from(schema.tweaks).where(gte(schema.tweaks.createdAt, new Date(Date.now() - hours * 3600_000))).orderBy(desc(schema.tweaks.id)).catch(() => []);
+  await mergeOpenWeeks().catch((e) => console.error("merge week tweaks", e));
+  const rows = await db().select().from(schema.tweaks).where(and(gte(schema.tweaks.createdAt, new Date(Date.now() - hours * 3600_000)), ne(schema.tweaks.status, "merged"))).orderBy(desc(schema.tweaks.id)).catch(() => []);
   return rows.map(view);
 }
 export async function tweakHistory(limit = 30): Promise<TweakView[]> {
-  const rows = await db().select().from(schema.tweaks).orderBy(desc(schema.tweaks.id)).limit(limit).catch(() => []);
+  const rows = await db().select().from(schema.tweaks).where(ne(schema.tweaks.status, "merged")).orderBy(desc(schema.tweaks.id)).limit(limit).catch(() => []);
   return rows.map(view);
 }

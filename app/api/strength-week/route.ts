@@ -5,8 +5,7 @@ import { buildWeek, loadSeasonData, saveWeek, type SavedWeek, type SessionKind }
 import { LONDON } from "@/lib/strength-defaults";
 import { mondayOf } from "@/lib/weeks";
 import { syncStrengthCalendar } from "@/lib/strength-calendar";
-import { createGymTweak } from "@/lib/tweaks/load";
-import { strengthDiff } from "@/lib/tweaks/rules";
+import { recordWeekChange } from "@/lib/tweaks/load";
 
 const Date_ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Kind = z.enum(["lower", "upper", "full", "a", "b", "one", "home-legs", "home-upper"]);
@@ -45,15 +44,9 @@ export async function POST(req: NextRequest) {
     next = { ...prev, modes: full, kinds: k };
   } else next = { ...prev, modes: prev?.modes, easy: easy === null ? undefined : easy };
   if (next && easy !== undefined) next.easy = easy === null ? undefined : easy;
-  // v3: what moved, for the "What changed" card, with Undo for 24 h (puts the saved week back as it was).
-  const shape = (d: { date: string; title: string | null; done: string | null }[]) => d.filter((x) => x.date >= today && !x.done).map((x) => ({ date: x.date, title: x.title }));
-  const beforeDays = shape(buildWeek(week, today, data).days);
   await saveWeek(week, next);
-  const saved = { ...data.saved };
-  if (next) saved[week] = next; else delete saved[week];
-  const afterDays = shape(buildWeek(week, today, { ...data, saved }).days);
-  const lines = strengthDiff(beforeDays, afterDays);
-  if (lines.length) await createGymTweak("gym-week", week, `Strength week of ${new Date(`${week}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })} changed`, lines, { week, before: prev ?? null, after: next }).catch(() => null);
+  // v3: one "What changed" entry per week (taps merged), with Undo for 24 h back to before the first tap.
+  await recordWeekChange(week, today, data, prev ?? null, next).catch((e) => console.error("week tweak", e));
   // Move the Google Calendar events to match, after the reply so the week re-plans straight away.
   after(() => syncStrengthCalendar().catch((e) => console.error("strength calendar", e)));
   return NextResponse.json({ ok: true });
