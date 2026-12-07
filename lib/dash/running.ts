@@ -7,6 +7,8 @@ import { db, schema } from "@/db";
 import { addDays, daysBetween, londonDate, PLAN_START, planWeek, RACES } from "../dates";
 import { commentsFor } from "../replies";
 import { getRaces, mergeRaces, tuneUp, type Race, type TuneUp } from "../races";
+import { effortCells } from "../effort";
+import { backpackTag, type BackpackTag } from "../loops/backpack";
 import { activities, daySummaries, withSteps, type ActivitySummary, type DaySummary } from "../garmin";
 import { byPriority, type Insight } from "../insights";
 import { describe, isQuality } from "../runna";
@@ -65,7 +67,9 @@ export type RunningDash = {
   weekShape: string | null;
 };
 
-export type Reviewed = { date: string; title: string; stats: string; review: CoachReview | null };
+export type Reviewed = { date: string; title: string; stats: string; review: CoachReview | null;
+  /** v3: the one-tap backpack tag, on weekday easy runs (on = detected or tagged as a backpack commute). */
+  backpack?: BackpackTag | null };
 
 const STD = [[5000, "5K"], [10000, "10K"], [21097, "half marathon"], [42195, "marathon"]] as const;
 /** The best recent race in the activities (by VDOT), if any look like one. */
@@ -173,8 +177,8 @@ export function buildRunning(today: string, acts: ActivitySummary[], plan: Plann
     if (a) {
       const p = plan.find((q) => q.date === date) ?? null;
       const planned = p ? { ...p, easyPaceLimit: p.easyPaceLimit ?? null } : null;
-      const stats = [a.distance_km ? `${round1(a.distance_km)} km` : null, a.avg_pace ? a.avg_pace.replace("/km", "") + "/km" : null, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null].filter(Boolean).join(" · ");
-      out = { date, title: (p?.title ?? (a.name ?? "Run").split(" - ").pop()!), stats,
+      const stats = [a.distance_km ? `${round1(a.distance_km)} km` : null, a.avg_pace ? a.avg_pace.replace("/km", "") + "/km" : null, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null, ...effortCells(a.rpe, a.feel)].filter(Boolean).join(" · ");
+      out = { date, title: (p?.title ?? (a.name ?? "Run").split(" - ").pop()!), stats, backpack: backpackTag(a, date, checkIns[a.id]?.backpack ?? null),
         review: coachReview(a, planned, runKind(a, planned), days.find((x) => x.date === date) ?? null, plan.filter((q) => q.date > date).map((q) => ({ ...q, easyPaceLimit: q.easyPaceLimit ?? null })), comments[date] ?? [], checkIns[a.id] ?? null) };
     }
     reviewed.set(date, out);

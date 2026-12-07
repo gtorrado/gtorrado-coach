@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import type { BackpackTag } from "@/lib/loops/backpack";
 import type { ShortReview } from "@/lib/review/short";
 
 const CHIPS = [
@@ -9,7 +11,16 @@ const CHIPS = [
 ] as const;
 
 /** U1: verdict (serif), stat row, and three folded chips. */
-export function RunReview({ r, stats }: { r: ShortReview; stats?: string | null }) {
+export function RunReview({ r, stats, backpack }: { r: ShortReview; stats?: string | null; backpack?: BackpackTag | null }) {
+  const router = useRouter();
+  const [bag, setBag] = useState(backpack?.on ?? false);
+  async function flip() {
+    if (!backpack) return;
+    const on = !bag;
+    setBag(on);
+    const ok = await fetch("/api/backpack", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ activityId: backpack.id, date: backpack.date, on }) }).then((x) => x.ok).catch(() => false);
+    if (!ok) setBag(!on); else router.refresh();
+  }
   const [open, setOpen] = useState<(typeof CHIPS)[number]["key"] | null>(null);
   const cells = (stats ?? "").split(" · ").filter(Boolean);
   const chips = CHIPS.filter((c) => r[c.key].length);
@@ -28,6 +39,11 @@ export function RunReview({ r, stats }: { r: ShortReview; stats?: string | null 
             </button>
           ))}
         </div>
+      )}
+      {backpack && (
+        <button type="button" onClick={flip} aria-pressed={bag} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${bag ? "bg-accent/10 text-accent" : "muted border line"}`}>
+          {bag ? "Backpack commute · not right? Tap" : "Ran with a backpack? Tap"}
+        </button>
       )}
       {open && <ul className="space-y-1.5 text-sm leading-relaxed" role="tabpanel">{r[open].map((t) => <li key={t}>{t}</li>)}</ul>}
     </div>

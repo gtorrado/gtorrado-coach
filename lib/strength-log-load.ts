@@ -2,7 +2,8 @@
 import { and, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { addDays, londonDate } from "./dates";
-import { activities, activityDetails, type ActivitySummary } from "./garmin";
+import { activities, activityDetails, watchEffort, type ActivitySummary, type WatchEffort } from "./garmin";
+import { getFeatures } from "./features";
 import { setSetting } from "./settings";
 import { detectSwap, PLAN_EXERCISES } from "./coach/substitutions";
 import { notesFor, type NoteView } from "./session-notes";
@@ -25,6 +26,10 @@ export type LoggedView = {
   vsPlan: VsPlan | null;
   /** The Hevy workout this check-in belongs to, when the Hevy API is on. */
   hevyId: string | null;
+  /** v3: the effort and feel rated on the watch for this session (either recording of the day). */
+  watch: WatchEffort;
+  /** v3: whether the check-in questions show (off unless switched back on in Hidden features). */
+  ask: boolean;
 };
 
 const KEY = (date: string) => `strength_checkin:${date}`;
@@ -56,11 +61,18 @@ export async function getLoggedSessions(today = londonDate(), days = 14, only?: 
     if (i < 0) picked.push(a); else if (a.description && !picked[i].description) picked[i] = a;
   }
   await syncHevyIfStale().catch(() => null);
-  const [checkIns, notes, hevy, overrides] = await Promise.all([
+  const sameDay = history.filter((x) => picked.some((p) => day(p) === day(x)));
+  const [checkIns, notes, hevy, overrides, efforts, ft] = await Promise.all([
     getCheckIns(picked.map(day)), notesFor({ dates: picked.map(day) }),
     hevyWorkoutsOn(picked.map(day)).catch(() => ({} as Awaited<ReturnType<typeof hevyWorkoutsOn>>)),
     hevyOverrides().catch(() => ({} as Record<string, string>)),
+    watchEffort(sameDay.map((x) => x.id)).catch(() => new Map<number, WatchEffort>()),
+    getFeatures(),
   ]);
+  const effortOn = (d: string): WatchEffort => {
+    const e = sameDay.filter((x) => day(x) === d).map((x) => efforts.get(x.id)).filter((x): x is WatchEffort => !!x);
+    return { rpe: e.find((x) => x.rpe !== null)?.rpe ?? null, feel: e.find((x) => x.feel !== null)?.feel ?? null };
+  };
   // Every exercise GT has logged in the last 12 weeks, most recent first: the "did instead" list.
   const recentNames = [...new Set(history.flatMap((h) => parseHevy(h)?.exercises.map((e) => e.name) ?? []))];
   return Promise.all(picked.map(async (a) => {
@@ -73,7 +85,10 @@ export async function getLoggedSessions(today = londonDate(), days = 14, only?: 
       session.exercises = loggedFrom(hw).map((e) => ({ name: e.name, sets: e.sets, change: session.exercises.find((x) => x.name === e.name)?.change ?? null }));
       session.source = "hevy";
     }
-    const c = checkIns[session.date];
+    const watch = effortOn(session.date);
+    // The watch's RPE fills in when GT didn't answer one (v3 never asks).
+    const c0 = checkIns[session.date];
+    const c = c0 ? { ...c0, rpe: c0.rpe ?? watch.rpe } : watch.rpe !== null ? { ...EMPTY_CHECKIN, rpe: watch.rpe } : undefined;
     const type = typeOfTitle(session.title);
     const items = type ? defaultSession(type).items : [];
     const planItems = items.map((i) => i.raw);
@@ -82,12 +97,12 @@ export async function getLoggedSessions(today = londonDate(), days = 14, only?: 
     const vsPlan = session.source === "hevy" && planEx.length ? plannedVsDone(gymRows(planEx, hevyNames(planEx, overrides, recentNames)), session.exercises) : null;
     const planned = [...new Set(planItems.map((r) => PLAN_EXERCISES.find((p) => p.match.test(r))?.name).filter((x): x is string => Boolean(x)))];
     return {
-      session, checkIn: c ?? EMPTY_CHECKIN, review: reviewLogged(session, c ?? EMPTY_CHECKIN), saved: !!c,
+      session, checkIn: c ?? EMPTY_CHECKIN, review: reviewLogged(session, c ?? EMPTY_CHECKIN), saved: !!c0,
       notes: notes.filter((n) => n.sessionRef === `strength:${session.date}`),
       planned: planned.length ? planned : PLAN_EXERCISES.map((p) => p.name),
       loggedNames: [...new Set([...logged, ...recentNames])],
       suggestedSwap: vsPlan?.swap ?? (session.source === "hevy" ? detectSwap(planItems, logged) : null),
-      vsPlan, hevyId: hw?.rowId ?? c?.hevyId ?? null,
+      vsPlan, hevyId: hw?.rowId ?? c0?.hevyId ?? null, watch, ask: ft.strengthCheckIn,
     };
   }));
 }

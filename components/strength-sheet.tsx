@@ -185,7 +185,7 @@ export function StrengthPlanner({ plan, weekPicker, logged = [] }: { plan: Stren
           <div className="eyebrow">Today · done ✓</div>
           <h2 className="text-xl font-semibold">{todayLog.session.title}</h2>
           <p className="muted text-sm">{todayLog.review.headline}</p>
-          <div className="text-accent pt-1 text-sm font-medium">{openCount(todayLog.checkIn) ? `See the session · ${openCount(todayLog.checkIn)} questions from Claudio →` : "See the session and the coach's review →"}</div>
+          <div className="text-accent pt-1 text-sm font-medium">{openCount(todayLog) ? `See the session · ${openCount(todayLog)} questions from Claudio →` : "See the session and the coach's review →"}</div>
         </button>
       ) : (
         <section className="card">
@@ -215,7 +215,7 @@ export function StrengthPlanner({ plan, weekPicker, logged = [] }: { plan: Stren
                     {d.mobility && <div className="muted truncate text-xs">Runna: {d.mobility}</div>}
                     {d.recovery && <div className="mt-0.5 text-xs text-good">{d.recovery}</div>}
                     {d.why && !d.done && <div className="muted mt-0.5 text-xs">{d.why}</div>}
-                    {lg && <div className="text-accent mt-0.5 text-xs font-medium">{openCount(lg.checkIn) ? "Tap for the coach's review and a quick check-in" : "Tap for your sets and the coach's review"}</div>}
+                    {lg && <div className="text-accent mt-0.5 text-xs font-medium">{openCount(lg) ? "Tap for the coach's review and a quick check-in" : "Tap for your sets and the coach's review"}</div>}
                     {!d.done && d.flags[0] && <div className="text-warn mt-0.5 text-xs">{d.flags[0]}</div>}
                   </div>
                   {tappable && <span className="muted shrink-0 pt-0.5" aria-hidden>›</span>}
@@ -233,7 +233,7 @@ export function StrengthPlanner({ plan, weekPicker, logged = [] }: { plan: Stren
           <ul className="mt-2 divide-y line">
             {logged.slice(0, 6).map((l) => {
               // Only nag about recent sessions: questions on a session from last week are noise.
-              const q = l.session.date >= addDays(plan.today, -2) ? openCount(l.checkIn) : 0;
+              const q = l.session.date >= addDays(plan.today, -2) ? openCount(l) : 0;
               return (
                 <li key={l.session.date}>
                   <button type="button" onClick={() => withTransition(() => flushSync(() => setDone(l.session.date)))} className="flex w-full items-start gap-3 py-2.5 text-left text-sm">

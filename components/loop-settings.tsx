@@ -8,8 +8,10 @@ const clock = (m: number | null | undefined) => (m == null ? "" : `${String(Math
 const toMin = (v: string) => { if (!v) return null; const [h, m] = v.split(":").map(Number); return h * 60 + m; };
 const weekLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function LoopSettingsForm({ s, derived, mondays, runnaRecovery, shoeKm }: {
+export function LoopSettingsForm({ s, derived, mondays, runnaRecovery, shoeKm, showMealChecks = true }: {
   s: LoopSettings;
+  /** v3: the meal-check mode only shows while meal checks are switched back on. */
+  showMealChecks?: boolean;
   derived: { weekdayWake: number | null; weekendWake: number | null; bedtime: number | null };
   /** The next Mondays, for tagging recovery weeks. */
   mondays: string[]; runnaRecovery: string[];
@@ -39,14 +41,14 @@ export function LoopSettingsForm({ s, derived, mondays, runnaRecovery, shoeKm }:
         {timeRow("Weekend wake", "weekendWake")}
         {timeRow("Bedtime", "bedtime")}
       </div>
-      <div className="space-y-2">
+      {showMealChecks && <div className="space-y-2">
         <h3 className="text-sm font-semibold">Meal checks</h3>
         <div className="seg grid grid-cols-3 gap-1 rounded-full p-1">
           {([["each-meal", "After each meal"], ["recap", "Evening recap"], ["off", "Off"]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={v.mealChecks === k} onClick={() => save({ mealChecks: k })} className={`rounded-full py-1.5 text-xs font-medium ${v.mealChecks === k ? "seg-on" : "muted"}`}>{l}</button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Recovery weeks</h3>
         <p className="muted text-xs">No prescribed strength, food on recovery targets, Today about sleep and recovery.</p>

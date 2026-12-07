@@ -47,6 +47,8 @@ export function hilliness(a: ActivitySummary): { gain: number; perKm: number; fl
 export function coachReview(a: ActivitySummary, plan: Planned | null, kind: string, day: DaySummary | null, upcoming: Planned[], comments: string[] = [], checkIn: ReviewCheckIn | null = null): CoachReview | null {
   if (!/running/.test(a.type ?? "")) return null;
   const ctx = contextFrom(comments), hills = hilliness(a);
+  // v3: the backpack is detected from the route (or tagged in one tap), not asked.
+  if (checkIn?.backpack != null) ctx.backpack = checkIn.backpack;
   const went: string[] = [], work: string[] = [], next: string[] = [];
   const z = (a.hr_zones ?? {}) as Record<string, number>;
   const zmin = [z.z1_min ?? 0, z.z2_min ?? 0, z.z3_min ?? 0, z.z4_min ?? 0, z.z5_min ?? 0];

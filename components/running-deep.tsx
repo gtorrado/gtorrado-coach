@@ -241,7 +241,7 @@ export function WeekRunsCard({ d, replies = {} }: { d: RunningDash; replies?: Re
                   <span className="muted -ml-1 text-base leading-none transition-transform group-open:rotate-90" aria-hidden>›</span>
                 </summary>
                 <div className="space-y-3 px-3 pt-1 pb-3">
-                  {r.session.review ? <RunReview r={shortReview(r.session.review)} stats={r.session.stats} /> : <p className="muted text-sm">No review for this one yet.</p>}
+                  {r.session.review ? <RunReview r={shortReview(r.session.review)} stats={r.session.stats} backpack={r.session.backpack} /> : <p className="muted text-sm">No review for this one yet.</p>}
                   <div className="border-t border-[var(--line)] pt-3">
                     <ul><NoteItem date={r.date} replies={replies[r.date] ?? []}
                       note={{ code: "session-review", level: "info", text: (replies[r.date] ?? []).length ? "Your comments on this session" : "Does this review match how it felt? Tell the coach: heat, fatigue, a niggle, a watch glitch…" }} /></ul>
@@ -265,7 +265,7 @@ export function LastRunCard({ s, today, replies = [] }: { s: NonNullable<Running
       <div>
         <div className="font-semibold">{s.title}</div>
       </div>
-      {s.review ? <RunReview r={shortReview(s.review)} stats={s.stats} /> : <p className="muted text-sm">No review for this one yet.</p>}
+      {s.review ? <RunReview r={shortReview(s.review)} stats={s.stats} backpack={s.backpack} /> : <p className="muted text-sm">No review for this one yet.</p>}
       <div className="border-t border-[var(--line)] pt-3">
         <ul><NoteItem date={s.date} replies={replies}
           note={{ code: "session-review", level: "info", text: replies.length ? "Your comments on this session" : "Does this review match how it felt? Tell the coach: heat, fatigue, a niggle, a watch glitch…" }} /></ul>

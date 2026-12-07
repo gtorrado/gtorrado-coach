@@ -3,6 +3,8 @@
  * resting HR, Body Battery, supplements). Rule-based for now; each comment is an Insight with a stable
  * code so GT can reply to it and the chat can later rewrite it.
  */
+import { effortCells } from "./effort";
+import { backpackTag, type BackpackTag } from "./loops/backpack";
 import { aerobicByHr, ATHLETE } from "./athlete";
 import { and, asc, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -26,6 +28,8 @@ export type WorkoutReview = {
   stats: string; // "12.3 km · 4:50/km · HR 158"
   notes: Insight[];
   review?: CoachReview | null;
+  /** v3: the one-tap backpack tag on weekday easy runs. */
+  backpack?: BackpackTag | null;
 };
 
 export type DayReview = {
@@ -153,9 +157,10 @@ export function buildDayReview(date: string, acts: ActivitySummary[], plan: Plan
     const p = isRun(a) ? dayPlan.find((x) => !usedPlans.has(x)) ?? null : null;
     if (p) usedPlans.add(p);
     const stats = isRun(a)
-      ? [a.distance_km ? `${a.distance_km.toFixed(1)} km` : null, a.avg_pace, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null].filter(Boolean).join(" · ")
+      ? [a.distance_km ? `${a.distance_km.toFixed(1)} km` : null, a.avg_pace, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null, ...effortCells(a.rpe, a.feel)].filter(Boolean).join(" · ")
       : [a.duration_min ? `${Math.round(a.duration_min)} min` : null, a.sets ? `${a.sets} sets` : null, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null].filter(Boolean).join(" · ");
-    return { id: a.id, title: p?.title ?? a.name ?? a.type ?? "Workout", type: a.type ?? "", time: a.start_local?.slice(11, 16) ?? null, stats, notes: byPriority(workoutNotes(a, p, date)),
+    return { id: a.id, title: p?.title ?? a.name ?? a.type ?? "Workout", type: a.type ?? "", time: a.start_local?.slice(11, 16) ?? null, stats,
+      backpack: isRun(a) ? backpackTag(a, date, checkIns[a.id]?.backpack ?? null) : null, notes: byPriority(workoutNotes(a, p, date)),
       review: isRun(a) ? coachReview(a, p, runKind(a, p), days.find((d) => d.date === date) ?? null, upcoming.filter((u) => u.date > date), comments, checkIns[a.id] ?? null) : null };
   });
   const missed = date < today ? dayPlan.filter((p) => !usedPlans.has(p)) : [];

@@ -22,6 +22,7 @@ import { RunObjectiveCard } from "@/components/run-objective";
 import { getRunObjective, tierStates } from "@/lib/run-objective";
 import { UpdatedAt } from "@/components/service-worker";
 import { RunCheckInCard } from "@/components/loops";
+import { getFeatures } from "@/lib/features";
 import { runCheckIns, runToCheckIn, shoes } from "@/lib/loops/load";
 import { openQuestions, sessionLoad } from "@/lib/loops/run-checkin";
 import { mondayOf } from "@/lib/weeks";
@@ -52,8 +53,9 @@ export default async function Running({ searchParams }: { searchParams: Promise<
   const lastRunLabel = d.lastRun ? `${weekdayShort((d.lastRun.start_local ?? "").slice(0, 10))} ${(d.lastRun.name ?? "run").split(" - ").pop()}` : null;
   const adherence = d.adherence.due ? Math.round((d.adherence.done / d.adherence.due) * 100) : null;
   // C6: the run check-in, this week's session load (RPE × minutes) and shoe mileage.
+  const ft = await getFeatures();
   const [runCheck, weekChecks, shoeList] = await Promise.all([
-    runToCheckIn(d.today, Object.fromEntries(d.week.map((w) => [w.date, w.kind]))).catch(() => null),
+    !ft.runCheckIn ? Promise.resolve(null) : runToCheckIn(d.today, Object.fromEntries(d.week.map((w) => [w.date, w.kind]))).catch(() => null),
     runCheckIns(mondayOf(d.today), d.today).catch(() => []),
     shoes(d.today).catch(() => []),
   ]);

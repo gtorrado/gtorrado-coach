@@ -117,7 +117,7 @@ export function demoLoggedView(): LoggedView {
   return {
     session, checkIn: c, review: reviewLogged(session, c), saved: true, notes: [demoSwapNote()],
     planned: ["Back squat", "Step-ups", "Seated calf raise", "Copenhagen plank"], loggedNames: [...new Set(recent)],
-    suggestedSwap: vsPlan.swap, vsPlan, hevyId: null,
+    suggestedSwap: vsPlan.swap, vsPlan, hevyId: null, watch: { rpe: 8, feel: 75 }, ask: false,
   };
 }
 

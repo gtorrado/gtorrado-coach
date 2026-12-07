@@ -13,6 +13,8 @@ import { hevyNames, partsOf, warmupExercise } from "@/lib/hevy/names";
 import { getStrengthPlan } from "@/lib/strength-plan";
 import { defaultSession, toExercise } from "@/lib/strength-templates";
 import { LoopSettingsForm } from "@/components/loop-settings";
+import { HiddenFeatures } from "@/components/hidden-features";
+import { FEATURES, getFeatures } from "@/lib/features";
 import { loopSettings, shoes } from "@/lib/loops/load";
 import { getMetrics } from "@/lib/metrics";
 import { addDays, londonDate, planWeek } from "@/lib/dates";
@@ -27,7 +29,7 @@ export default async function Settings() {
   const today = londonDate();
   const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
   const mondays = Array.from({ length: 10 }, (_, i) => addDays(monday, 7 * i));
-  const [loops, shoeList, metrics] = await Promise.all([loopSettings(), shoes(today).catch(() => []), getMetrics(today).catch(() => null)]);
+  const [loops, shoeList, metrics, features] = await Promise.all([loopSettings(), shoes(today).catch(() => []), getMetrics(today).catch(() => null), getFeatures()]);
   const [cost, google, calSynced, garmin, jobs, strengthCal, hevySynced, overrides, templates, plan] = await Promise.all([
     monthCost(),
     hasRefreshToken(),
@@ -80,7 +82,7 @@ export default async function Settings() {
         <h2 className="font-semibold">Daily rhythm</h2>
         <LoopSettingsForm s={loops} mondays={mondays} runnaRecovery={mondays.filter((m) => RUNNA_RECOVERY_WEEKS.includes(planWeek(m)))}
           derived={{ weekdayWake: metrics?.wake.weekdayMin ?? null, weekendWake: metrics?.wake.weekendMin ?? null, bedtime: metrics?.wake.bedtimeMin ?? null }}
-          shoeKm={shoeList.map((x) => ({ name: x.shoe.name, km: x.km, note: x.note }))} />
+          shoeKm={shoeList.map((x) => ({ name: x.shoe.name, km: x.km, note: x.note }))} showMealChecks={features.mealChecks} />
       </section>
 
       <section className="card space-y-2">
@@ -92,6 +94,12 @@ export default async function Settings() {
           <p className="muted mt-2 text-xs">The app shows each exercise under its Hevy name. If one doesn&apos;t match what you pick in Hevy, change it here. Clear a box to go back to the default.</p>
           <HevyNames rows={parts.map((p) => ({ plan: p, hevy: names[p] ?? { name: p, source: "plan" as const } }))} templates={templates.map((t) => ({ id: t.id, title: t.title }))} />
         </details>
+      </section>
+
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Hidden features</h2>
+        <p className="muted text-xs">Claudio v3 asks you almost nothing. These v2 features are switched off, not deleted: turn one on to bring it back.</p>
+        <HiddenFeatures items={FEATURES.map((f) => ({ key: f.key, label: f.label, where: f.where }))} initial={features} />
       </section>
 
       {jobs.length > 0 && (

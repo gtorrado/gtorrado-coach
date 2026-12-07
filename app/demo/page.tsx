@@ -17,6 +17,9 @@ import { ForecastChart, IntensityBar } from "@/components/forecast-chart";
 import { FoodInsights } from "@/components/food-insights";
 import { SeasonTimeline } from "@/components/season-timeline";
 import { RunReview } from "@/components/run-review";
+import { HiddenFeatures } from "@/components/hidden-features";
+import { DEFAULT_FEATURES, FEATURES } from "@/lib/features";
+import { DoneSheetPreview } from "@/components/done-sheet-preview";
 import { SupplementChecklist } from "@/components/supplements";
 import { DEFAULT_TARGETS } from "@/lib/targets";
 import { bloodsCard, DEFAULT_BLOODS } from "@/lib/food/season-food";
@@ -40,6 +43,24 @@ export default function Demo() {
         <h1 className="large-title">Demo</h1>
         <p className="muted text-sm">Fixture data: GT&apos;s logs to 30 Nov, Wed 2 Dec</p>
       </header>
+      <div id="v3-step1" className="space-y-3">
+        <section className="card space-y-2">
+          <div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Today · 07:33</span></div>
+          <div className="font-semibold">12km Easy Run</div>
+          <RunReview r={{ ...demoReview(), verdict: "An easy commute run, with a backpack on." }} stats="12.0 km · 5:57/km · HR 134 · RPE 2/10 · Felt normal" backpack={{ id: 1, date: "2026-12-03", on: true }} />
+        </section>
+        <section className="card space-y-2">
+          <div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Yesterday · 08:04</span></div>
+          <div className="font-semibold">800m Repeats</div>
+          <RunReview r={demoReview()} stats="12.5 km · 5:07/km · HR 157" />
+        </section>
+        <section className="card space-y-2" id="v3-hidden">
+          <h2 className="font-semibold">Hidden features</h2>
+          <p className="muted text-xs">Claudio v3 asks you almost nothing. These v2 features are switched off, not deleted: turn one on to bring it back.</p>
+          <HiddenFeatures items={FEATURES.map((f) => ({ key: f.key, label: f.label, where: f.where }))} initial={DEFAULT_FEATURES} />
+        </section>
+        <DoneSheetPreview v={logged} />
+      </div>
       <div id="today" className="space-y-3">
         <NextActionCard a={nextAction({ ...base, hour: 6 })} />
         <RecoveryRow m={demoRecoveryMetrics()} briefing={"Sleep is a little under target this week and HRV is below normal for 2 days.\nKeep today's tempo controlled and be in bed by 22:40."} />

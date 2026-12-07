@@ -17,6 +17,8 @@ import type { TimingOverrides } from "./timing";
 import { bodyTrend, carbProposal, weeklyPct, type BodyEntry } from "./body";
 import { getDayPlan } from "../day-plan";
 import { activities } from "../garmin";
+import { sql } from "@/db";
+import { homeFrom, isBackpackCommute, looksEasy, type Pt } from "./backpack";
 import { adherence, dueChecks, mealWindows, plannedFrom, CHECK_SLOTS, type Answer, type CheckSlot } from "./meal-checks";
 
 
@@ -197,8 +199,45 @@ export async function runToCheckIn(today: string, runnaKinds: Record<string, str
   };
 }
 
-/** C7: what the run check-ins add to the run reviews (effort, backpack, fuel and gut), by Garmin activity id. */
-export async function reviewCheckIns(from: string, to: string): Promise<Record<number, { rpe: number | null; backpack: boolean | null; fuelG: number | null; gut: number | null }>> {
-  const rows = await runCheckIns(from, to);
-  return Object.fromEntries(rows.map((r) => [r.activityId, { rpe: r.c.rpe, backpack: r.c.backpack, fuelG: r.c.fuelG, gut: r.c.gut }]));
+/**
+ * C7: what the run check-ins add to the run reviews (effort, backpack, fuel and gut), by Garmin activity id.
+ * v3: nothing is asked, so effort comes from the watch (in the review itself) and the backpack is detected
+ * from the route; an old check-in answer, or GT's one-tap tag in the review, still wins.
+ */
+export async function reviewCheckIns(from: string, to: string): Promise<Record<number, { rpe: number | null; backpack: boolean | null; fuelG: number | null; gut: number | null; backpackDetected?: boolean }>> {
+  const [rows, detected] = await Promise.all([runCheckIns(from, to), detectBackpacks(from, to).catch(() => new Map<number, boolean>())]);
+  const out: Record<number, { rpe: number | null; backpack: boolean | null; fuelG: number | null; gut: number | null; backpackDetected?: boolean }> = {};
+  for (const [id, on] of detected) out[id] = { rpe: null, backpack: on || null, fuelG: null, gut: null, backpackDetected: on };
+  for (const r of rows) out[r.activityId] = { rpe: r.c.rpe, backpack: r.c.backpack ?? out[r.activityId]?.backpack ?? null, fuelG: r.c.fuelG, gut: r.c.gut, backpackDetected: out[r.activityId]?.backpackDetected };
+  return out;
+}
+
+const GARMIN = process.env.GARMIN_SCHEMA ?? "garmin";
+
+/** v3: which runs from `from` to `to` look like backpack commutes (home is learned from the last 90 days of starts). */
+export async function detectBackpacks(from: string, to: string): Promise<Map<number, boolean>> {
+  const s = sql();
+  // Coordinates sit at the top of the list-view record; the full record has them under summaryDTO.
+  const c = (k: string) => s.unsafe(`COALESCE((raw->>'${k}')::float, (details->'_raw'->'activity'->'summaryDTO'->>'${k}')::float)`);
+  const rows = await s<{ id: number; start_local: string | null; name: string | null; te: string | null; slat: number | null; slon: number | null; elat: number | null; elon: number | null }[]>`
+    SELECT id, start_local, summary->>'name' AS name, summary->>'te_label' AS te,
+      ${c("startLatitude")} AS slat, ${c("startLongitude")} AS slon, ${c("endLatitude")} AS elat, ${c("endLongitude")} AS elon
+    FROM ${s(GARMIN)}.activities
+    WHERE type ILIKE '%running%' AND substr(start_local, 1, 10) BETWEEN ${addDays(to, -90)} AND ${to}`;
+  const pt = (lat: number | null, lon: number | null): Pt | null => (lat != null && lon != null && (lat !== 0 || lon !== 0) ? { lat, lon } : null);
+  const home = homeFrom(rows.map((r) => pt(r.slat, r.slon)).filter((p): p is Pt => !!p));
+  const out = new Map<number, boolean>();
+  for (const r of rows) {
+    const date = (r.start_local ?? "").slice(0, 10);
+    if (date < from || date > to) continue;
+    out.set(Number(r.id), isBackpackCommute({ id: Number(r.id), date, easy: looksEasy(r.name, r.te), start: pt(r.slat, r.slon), end: pt(r.elat, r.elon) }, home));
+  }
+  return out;
+}
+
+/** v3: GT's one-tap correction in a run review ("Backpack" / "No backpack"). Kept on the run's check-in row. */
+export async function tagBackpack(activityId: number, date: string, on: boolean) {
+  const [existing] = await db().select().from(schema.runCheckins).where(inArray(schema.runCheckins.activityId, [activityId])).catch(() => []);
+  const c = { ...EMPTY_RUN_CHECKIN, ...((existing?.data as Partial<RunCheckIn> | undefined) ?? {}), backpack: on };
+  await saveRunCheckIn({ activityId, date: existing?.date ?? date, kind: existing?.kind ?? null, minutes: existing?.minutes ?? null, km: existing?.km ?? null, c });
 }

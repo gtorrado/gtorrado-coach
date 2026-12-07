@@ -1,6 +1,8 @@
 /** Read-only access to the garmin-claude worker's tables (schema "garmin"). */
 import { decoupling } from "./run-coach";
 import { sql } from "@/db";
+import { effortOf, type WatchEffort } from "./effort";
+export { effortOf, feelLabel, type WatchEffort } from "./effort";
 
 export type DaySummary = {
   date: string;
@@ -33,6 +35,8 @@ export type ActivitySummary = {
   decoupling?: number | null;
   /** The effort GT rated on the watch after the run, 1-10. */
   rpe?: number | null;
+  /** The watch's post-activity feel, 0 (very weak) to 100 (very strong). */
+  feel?: number | null;
   /** The watch's workout steps (warm-up, each rep, rest, cool-down), when the run followed a structured workout. */
   steps?: WorkoutStep[] | null;
   [k: string]: unknown;
@@ -69,11 +73,21 @@ export async function withSteps(acts: ActivitySummary[]): Promise<ActivitySummar
     SELECT id, details->'_raw'->'splits'->'lapDTOs' AS laps, details->'laps' AS splits, details->'extra_metrics' AS extra
     FROM ${s(SCHEMA)}.activities WHERE id IN ${s(ids)}`.catch(() => []);
   // Also the run's heart-rate drift (from the 1 km laps) and the effort GT rated on the watch, for the coach's review.
-  const by = new Map(rows.map((r) => [Number(r.id), { steps: workoutSteps(r.laps), decoupling: decoupling(r.splits), rpe: typeof r.extra?.perceived_effort_rpe_1_10 === "number" ? r.extra.perceived_effort_rpe_1_10 : null }]));
-  return acts.map((a) => { const x = by.get(a.id); return x ? { ...a, ...(x.steps ? { steps: x.steps } : {}), decoupling: x.decoupling, rpe: x.rpe } : a; });
+  const by = new Map(rows.map((r) => [Number(r.id), { steps: workoutSteps(r.laps), decoupling: decoupling(r.splits), rpe: effortOf(r.extra).rpe, feel: effortOf(r.extra).feel }]));
+  return acts.map((a) => { const x = by.get(a.id); return x ? { ...a, ...(x.steps ? { steps: x.steps } : {}), decoupling: x.decoupling, rpe: x.rpe, feel: x.feel } : a; });
 }
 
 const SCHEMA = process.env.GARMIN_SCHEMA ?? "garmin";
+
+/** v3: the effort (RPE 1-10) and feel (0-100) GT rated on the watch after an activity, when rated. Never asked in the app. */
+export async function watchEffort(ids: number[]): Promise<Map<number, WatchEffort>> {
+  if (!ids.length) return new Map();
+  const s = sql();
+  const rows = await s<{ id: number; extra: Record<string, unknown> | null }[]>`
+    SELECT id, details->'extra_metrics' AS extra FROM ${s(SCHEMA)}.activities WHERE id IN ${s(ids)}`.catch(() => []);
+  return new Map(rows.map((r) => [Number(r.id), effortOf(r.extra)]));
+}
+
 
 export async function daySummaries(start: string, end: string): Promise<DaySummary[]> {
   const rows = await sql()<{ date: string; data: DaySummary; updated_at: string }[]>`

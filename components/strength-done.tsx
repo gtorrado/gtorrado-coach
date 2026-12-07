@@ -6,12 +6,14 @@ import type { LoggedView } from "@/lib/strength-log-load";
 import type { CheckIn, Review } from "@/lib/strength-log";
 import { NoteComposer } from "./note-composer";
 import { WeighIn } from "./loops";
+import { feelLabel } from "@/lib/effort";
 
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 const ARROW = { up: { t: "↑", c: "text-good" }, same: { t: "=", c: "muted" }, down: { t: "↓", c: "text-warn" }, new: { t: "•", c: "muted" } } as const;
 const QUESTIONS = ["rpe", "feel", "pain", "finished"] as const;
 const STATUS = { done: { t: "Done ✓", c: "text-good" }, swapped: { t: "Swapped", c: "text-warn" }, missed: { t: "Not done", c: "muted" }, extra: { t: "Extra", c: "muted" } } as const;
-export const openCount = (c: CheckIn) => QUESTIONS.filter((k) => c[k] === null).length;
+/** Open check-in questions; none while the check-in is switched off (v3 default). */
+export const openCount = (v: { checkIn: CheckIn; ask?: boolean }) => (v.ask === false ? 0 : QUESTIONS.filter((k) => v.checkIn[k] === null).length);
 
 function Choice<T extends string | number>({ label, value, options, onChange, cols }: { label: string; value: T | null; options: [T, string][]; onChange: (v: T) => void; cols?: number }) {
   return (
@@ -59,7 +61,7 @@ export function DoneSheet({ v, onClose }: { v: LoggedView; onClose: () => void }
     router.refresh();
   }
   const set = <K extends keyof CheckIn>(k: K, val: CheckIn[K]) => save({ ...c, [k]: val, notes });
-  const open = openCount(c);
+  const open = openCount({ checkIn: c, ask: v.ask });
   const hardMin = Math.round(s.zoneMin[2] + s.zoneMin[3] + s.zoneMin[4]);
 
   return createPortal(
@@ -79,6 +81,9 @@ export function DoneSheet({ v, onClose }: { v: LoggedView; onClose: () => void }
             <div key={l} className="rounded-2xl bg-[var(--card)] py-2"><div className="text-lg font-semibold tabular-nums">{n}</div><div className="muted text-[11px]">{l}</div></div>
           ))}
         </div>
+        {(v.watch.rpe !== null || v.watch.feel !== null) && (
+          <p className="muted mt-2 text-xs">On your watch: {[v.watch.rpe !== null && `effort ${v.watch.rpe}/10`, feelLabel(v.watch.feel) && `felt ${feelLabel(v.watch.feel)!.toLowerCase()}`].filter(Boolean).join(" · ")}</p>
+        )}
         {open > 0 && (
           <button type="button" onClick={() => questionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="chip mt-3 flex w-full items-center justify-between text-left">
             <span className="text-accent font-medium">Claudio has {open} quick question{open > 1 ? "s" : ""} for you</span><span className="muted" aria-hidden>↓</span>
@@ -138,7 +143,7 @@ export function DoneSheet({ v, onClose }: { v: LoggedView; onClose: () => void }
           {!s.exercises.length && <p className="muted text-sm">No exercises in yet. They appear once Hevy syncs to Garmin.</p>}
         </section>
 
-        <section ref={questionsRef} className="mt-6 scroll-mt-4 space-y-4">
+        {v.ask && <section ref={questionsRef} className="mt-6 scroll-mt-4 space-y-4">
           <div className="flex items-baseline justify-between">
             <div className="eyebrow">Your check-in</div>
             <span className="muted text-xs" aria-live="polite">{state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : open ? "Tap to answer" : ""}</span>
@@ -161,7 +166,7 @@ export function DoneSheet({ v, onClose }: { v: LoggedView; onClose: () => void }
           {Date.now() - Date.parse(`${s.date}T12:00:00Z`) < 2 * 864e5 && <WeighIn date={s.date} prompt="Weighed at the gym? Add it here (lunchtime reads run 0.5-1 kg high, that's fine)." />}
           <NoteComposer date={s.date} sessionRef={`strength:${s.date}`} planned={v.planned} done={v.loggedNames} suggestedSwap={v.suggestedSwap} initial={v.notes} />
           <p className="muted text-xs">Your answers shape this review and your next session. Stop if anything hurts sharply. Not medical advice.</p>
-        </section>
+        </section>}
       </div>
     </div>,
     document.body,

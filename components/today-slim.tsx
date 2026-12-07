@@ -71,7 +71,7 @@ export function LastSessionCard({ days, bare = false }: { days: { today: DayRevi
         <span className="muted shrink-0 text-xs">{when}{w.time ? ` · ${w.time}` : ""}</span>
       </div>
       <div className="font-semibold">{name}</div>
-      <RunReview r={shortReview({ ...r, headline })} stats={w.stats} />
+      <RunReview r={shortReview({ ...r, headline })} stats={w.stats} backpack={w.backpack} />
     </section>
   );
 }

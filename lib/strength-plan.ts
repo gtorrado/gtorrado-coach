@@ -492,14 +492,17 @@ export async function getStrengthPlan(today = londonDate()): Promise<StrengthPla
   const acts = data.acts;
   // How the recent sessions went (C5): check-in RPE and "heavy", and any pain, from the check-in or a pain note.
   const recentDates = [...new Set(acts.map(day))].sort().slice(-6);
-  const [checkIns, notes] = await Promise.all([
+  // v3: the watch's RPE for each session when GT rated it there (no check-in is asked any more).
+  const [checkIns, notes, efforts] = await Promise.all([
     import("./strength-log-load").then((m) => m.getCheckIns(recentDates)).catch(() => ({} as Record<string, { rpe: number | null; feel: string | null; pain: string | null }>)),
     import("./session-notes").then((m) => m.notesFor({ dates: recentDates })).catch(() => []),
+    import("./garmin").then((m) => m.watchEffort(acts.filter((a) => recentDates.includes(day(a))).map((a) => a.id))).catch(() => new Map<number, { rpe: number | null }>()),
   ]);
+  const watchRpe = (dt: string) => acts.filter((a) => day(a) === dt).map((a) => efforts.get(a.id)?.rpe ?? null).find((x) => x !== null) ?? null;
   const sessionFeel: SessionFeel = Object.fromEntries(recentDates.map((dt) => {
     const c = checkIns[dt];
     const pained = notes.some((n) => n.date === dt && n.kind === "pain" && n.status !== "done");
-    return [dt, { rpe: c?.rpe ?? null, heavy: c?.feel === "heavy", pain: pained || c?.pain === "yes" || c?.pain === "little" }];
+    return [dt, { rpe: c?.rpe ?? watchRpe(dt), heavy: c?.feel === "heavy", pain: pained || c?.pain === "yes" || c?.pain === "little" }];
   }));
   // The plan's session contents: its original events (saved before the app took over the calendar) plus any still there.
   // The app's own events ("Planned by Claudio PT", "Done: ...") are not templates.

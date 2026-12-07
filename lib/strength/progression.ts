@@ -7,6 +7,8 @@
  * 4. Caps from the strength doc: "+2.5-5 kg (max ~5%) per session", up to ~7.5% only when last time felt easy
  *    (RPE 6 or less), never more than 5 kg, and never up after a session GT called heavy or a session with pain.
  *    The smallest real jump is one step (2.5 kg on a bar or machine, 4 kg on a dumbbell pair), so that is always allowed.
+ * 5. v3 autoregulation from the log alone (no check-in): every target rep hit → up next time (within the caps);
+ *    reps missed → repeat the weight; a big miss (under 80% of the target reps) → drop about 5%.
  *
  * Dumbbell loads are pair totals (as the plan and the doc write them), except the one-arm row, which is per dumbbell.
  */
@@ -63,6 +65,11 @@ export function prescribe(name: string, planTarget: string, history: PastSession
   const blocked = lastS.heavy || lastS.pain || (lastS.rpe !== null && lastS.rpe >= 9);
   const hit = lastS.sets.every((s) => s.reps >= p.lo) && (lastS.rpe === null || lastS.rpe <= 8);
   const easy = lastS.rpe !== null && lastS.rpe <= 6;
+  // v3: how much of the prescribed work was done last time (reps counted up to the target, per working set).
+  // Sets skipped for time don't count as a miss: only the sets done are compared with the target.
+  const doneSets = lastS.sets.slice(0, p.sets);
+  const doneReps = doneSets.reduce((t, x) => t + Math.min(x.reps, p.lo), 0), targetReps = doneSets.length * p.lo;
+  const bigMiss = doneReps < 0.8 * targetReps;
   let load = model;
   if (!blocked && hit && load <= last) load = last + step;
   const cap = capKg(name, last, easy);
@@ -70,8 +77,11 @@ export function prescribe(name: string, planTarget: string, history: PastSession
   if (blocked) { if (load > last) { load = last; held = true; } }
   else if (load > last + cap) { load = last + cap; capped = true; }
   if (load > last && !hit) { load = last; held = true; }
-  // Never lighter than last time: a hard session is a reason to hold the weight and own the reps, as the doc does.
-  load = Math.max(load, last);
+  // Never lighter than last time (a hard session means hold the weight and own the reps, as the doc does),
+  // except after a big miss: then about 5% off, at least one step.
+  let dropped = false;
+  if (bigMiss && last > step) { load = Math.min(last - step, Math.ceil((last * 0.95) / step - 1e-9) * step); dropped = true; held = false; capped = false; }
+  else load = Math.max(load, last);
   load = Math.max(step, Math.round(load * 10) / 10);
 
   const reps = p.lo === p.hi ? String(p.lo) : `${p.lo}-${p.hi}`;
@@ -79,8 +89,8 @@ export function prescribe(name: string, planTarget: string, history: PastSession
   const best = lastS.sets.reduce((b, s) => (s.kg > b.kg || (s.kg === b.kg && s.reps > b.reps) ? s : b));
   const lastTxt = `${fmt(best.kg)}×${best.reps}${p.per && /step/i.test(name) ? p.per : ""}${lastS.rpe !== null ? ` @ RPE ${lastS.rpe}` : ""}`;
   const up = Math.round((load - last) * 10) / 10;
-  const change = up > 0 ? ` (+${fmt(up)} kg${capped ? `, the most for one session` : ""})` : " (same weight)";
-  const reason = blocked ? (lastS.pain ? "pain last time, so no increase" : lastS.heavy ? "it felt heavy last time, so no increase" : "last time was near the limit, so no increase")
+  const change = up > 0 ? ` (+${fmt(up)} kg${capped ? `, the most for one session` : ""})` : up < 0 ? ` (${fmt(up)} kg)` : " (same weight)";
+  const reason = dropped ? `${doneReps} of ${targetReps} target reps last time, so about 5% off to rebuild` : blocked ? (lastS.pain ? "pain last time, so no increase" : lastS.heavy ? "it felt heavy last time, so no increase" : "last time was near the limit, so no increase")
     : !hit && up === 0 ? "own every rep first" : "";
   const why = `Last: ${lastTxt} → today ${p.sets}×${reps}${p.per} @ ${fmt(load)}${change}${reason ? `: ${reason}` : ""}.`;
   return { load, last, up, target, why, held, capped };
