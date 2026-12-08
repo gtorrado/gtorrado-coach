@@ -15,6 +15,7 @@ export const FEATURES = [
   { key: "drinks", label: "Coffee and drinks logging", where: "Today" },
   { key: "story", label: "Weekly story card", where: "Today, on Sundays" },
   { key: "foodExtras", label: "Food tab extras", where: "Fuel: day carb targets, meal plan and logging, the shopping list, coffee and drinks, the fuelling check" },
+  { key: "changesCard", label: "What changed card", where: "Today: your recent plan changes with Undo (the full list, with Undo, stays in Settings → Tweak history)" },
   { key: "windDown", label: "Wind-down and bedtime lines", where: "Today, in the evening" },
 ] as const;
 

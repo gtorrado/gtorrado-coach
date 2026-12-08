@@ -107,7 +107,7 @@ export default async function Settings() {
 
       <section className="card space-y-2">
         <h2 className="font-semibold">Tweak history</h2>
-        <p className="muted text-xs">Every change you made to the plan. Undo is on Today for 24 hours.</p>
+        <p className="muted text-xs">Every change you made to the plan. Undo works for 24 hours.</p>
         <TweakHistory tweaks={await tweakHistory().catch(() => [])} />
       </section>
       <section className="card space-y-2">

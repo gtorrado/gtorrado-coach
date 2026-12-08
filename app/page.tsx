@@ -63,7 +63,7 @@ export default async function Today() {
     getBloods().then((b) => bloodsCard(b, t.date)).catch(() => null),
     ft.story && storyTime(weekdayNum, hour) ? storyData(t.date, t.metrics).catch(() => null) : Promise.resolve(null),
     // Heads-up slot: the rules table (lib/headsup/rules.ts); merged with recovery, travel, RED-S and bloods below.
-    headsUpCards(t.date, hour, plan).catch(() => []), recentTweaks().catch(() => []),
+    headsUpCards(t.date, hour, plan).catch(() => []), ft.changesCard ? recentTweaks().catch(() => []) : Promise.resolve([]),
     // This week's runs so far, so the strip can tick off Monday's run on Tuesday.
     activities(plan?.weeks[0]?.start ?? t.date, t.date, "running", 30).catch(() => []),
   ]);
@@ -142,7 +142,7 @@ export default async function Today() {
       <RecoveryLine v={verdictV3} nums={nums} why={recoveryWhy(nums, t.flags, verdictV3)} />
       {heads}
       <TrainingCardView c={card} verdict={verdict} />
-      <ChangesCard tweaks={changes} />
+      {ft.changesCard && <ChangesCard tweaks={changes} />}
       <WeekStrip days={strip} />
       <div id="decisions" className="scroll-mt-4 space-y-3">{loops?.proposals.map((p) => <section key={p.id} className="card"><ProposalCard p={p} bare /></section>)}</div>
       <section className="card !py-3"><SupplementChecklist date={t.date} taken={days?.today.supplements ?? []} /></section>

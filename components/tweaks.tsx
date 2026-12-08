@@ -94,19 +94,10 @@ export function ChangesCard({ tweaks }: { tweaks: TweakView[] }) {
   );
 }
 
-/** Settings: every tweak, newest first. */
+/** Settings: every tweak, newest first, one line each with who and when; Undo for 24 h. */
 export function TweakHistory({ tweaks }: { tweaks: TweakView[] }) {
   if (!tweaks.length) return <p className="muted text-sm">No tweaks yet.</p>;
-  return (
-    <ul className="space-y-2 text-sm">
-      {tweaks.map((t) => (
-        <li key={t.id} className="flex items-start justify-between gap-2">
-          <span className={t.status === "undone" ? "muted line-through" : ""}>{t.title}</span>
-          <span className="muted shrink-0 text-xs tabular-nums">{new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" })}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <ul className="divide-y divide-[var(--line)]">{tweaks.map((t) => <ChangeLine key={t.id} t={t} />)}</ul>;
 }
 
 /** Gym floor: Short on time (re-trim to 30 or 20 min) for the whole session. */
