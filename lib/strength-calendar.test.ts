@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dedupe, desiredEvents, localPlus, signature } from "./strength-calendar";
+import { behindDays, dedupe, desiredEvents, doneKey, localPlus, signature } from "./strength-calendar";
 import type { GEvent } from "./google";
 import type { PlanDay } from "./strength-plan";
 
@@ -61,5 +61,19 @@ describe("strength calendar", () => {
     expect(r.stored["2026-12-02"]).toEqual({ id: "a2", sig: "x", cal: "cal" });
     expect(r.stored["2026-11-30"]).toEqual({ id: "b1", sig: "", cal: "cal" });
     expect(r.stored["2026-12-04"]).toEqual({ id: "c1", sig: "", cal: "cal" });
+  });
+
+  it("spots a workout the calendar doesn't show yet, or shows without its Hevy sets", () => {
+    const bare = { id: 1, name: "Strength", type: "strength_training", start_local: "2026-12-07 18:32:24", description: "" } as never;
+    const sets = { id: 1, name: "Lower", type: "strength_training", start_local: "2026-12-07 18:32:24", description: "• Squat (Barbell): 85×5\n• Box Jump: 5, 5" } as never;
+    const old = { id: 9, name: "Upper", type: "strength_training", start_local: "2026-12-04 18:00:00", description: "" } as never;
+    expect(doneKey([sets], "2026-12-07")).toBe("1:2");
+    expect(doneKey([sets], "2026-12-06")).toBeNull();
+    // Planned event only: behind.
+    expect(behindDays([sets], { "2026-12-07": { id: "e", sig: "s" } }, "2026-12-08")).toEqual(["2026-12-07"]);
+    // Done event made before the sets arrived: behind.
+    expect(behindDays([sets], { "2026-12-07": { id: "e", sig: "s", done: doneKey([bare], "2026-12-07")! } }, "2026-12-08")).toEqual(["2026-12-07"]);
+    // Up to date: nothing to do. Older than two days: left alone.
+    expect(behindDays([sets, old], { "2026-12-07": { id: "e", sig: "s", done: "1:2" } }, "2026-12-08")).toEqual([]);
   });
 });

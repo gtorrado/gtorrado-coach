@@ -63,6 +63,10 @@ export async function tick(opts: { fallback?: boolean } = {}) {
   }
   if (opts.fallback) return out;
 
+  // 1b. A strength workout that just reached Garmin: move its calendar event to the real time, with the sets.
+  out.calendar = await import("./strength-calendar").then((m) => m.syncStrengthCalendarIfBehind(date))
+    .catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+
   // 2. Decision cards. The rules that make them run when Today loads; between 06:00 and 21:30 the tick runs them too,
   //    so a card can reach GT before the app is opened.
   if (nowMin >= 360 && nowMin < 1290) {

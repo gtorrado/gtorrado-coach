@@ -25,7 +25,8 @@ const AGAIN_KEY = "strength_gcal_again";
 const TAG = "strength";
 const DONE_COLOUR = "2"; // Google's "Sage": a quiet green for sessions done
 
-type Stored = Record<string, { id: string; sig: string; cal?: string }>; // cal: calendar id, "primary" when missing
+// cal: calendar id, "primary" when missing. done: the workout the event shows (doneKey), once it is a done event.
+type Stored = Record<string, { id: string; sig: string; cal?: string; done?: string }>;
 export type CalStatus = { at: string; ok: boolean; message?: string };
 
 const day = (a: ActivitySummary) => (a.start_local ?? "").slice(0, 10);
@@ -43,12 +44,33 @@ function setLines(description: string | undefined): string[] {
   return (description ?? "").split("\n").map((l) => l.trim()).filter((l) => l.startsWith("•") && !/^•\s*warm ?up/i.test(l));
 }
 
+/** Pure: the workout a day's done event is built from (the first one that day), or none. */
+function doneAct(done: ActivitySummary[], date: string): ActivitySummary | undefined {
+  return done.find((a) => day(a) === date && a.start_local);
+}
+
+/**
+ * Pure: what a done event depends on: the workout and how many sets it has. Hevy's sets often reach Garmin after
+ * the watch's own recording, so a change here means the event needs rewriting.
+ */
+export function doneKey(done: ActivitySummary[], date: string): string | null {
+  const a = doneAct(done, date);
+  return a ? `${a.id}:${setLines(a.description).length}` : null;
+}
+
+/** Pure: the days, from the last two, whose workout the calendar doesn't show yet (or shows without its sets). */
+export function behindDays(done: ActivitySummary[], stored: Stored, today: string): string[] {
+  const from = addDays(today, -2);
+  const days = [...new Set(done.map(day))].filter((d) => d >= from && d <= today).sort();
+  return days.filter((d) => stored[d]?.done !== doneKey(done, d));
+}
+
 /** Pure: the event each day of the plan should have, or none. */
 export function desiredEvents(days: PlanDay[], workouts: Record<string, TodayWorkout>, done: ActivitySummary[], appUrl: string): Record<string, NewEvent> {
   const link = `${appUrl}/strength`;
   const out: Record<string, NewEvent> = {};
   for (const d of days) {
-    const act = done.find((a) => day(a) === d.date && a.start_local);
+    const act = doneAct(done, d.date);
     if (act) {
       const mins = Math.max(10, Math.round(act.duration_min ?? 45));
       const start = act.start_local!.replace(" ", "T").slice(0, 19);
@@ -155,14 +177,21 @@ async function syncOnce(today: string): Promise<SyncResult> {
     const cal = (await listCalendars()).find((c) => c.summary.trim().toLowerCase() === OUT_NAME.toLowerCase())?.id;
     if (!cal) { await setStatus({ at: new Date().toISOString(), ok: false, message: NO_CALENDAR }); return { skipped: NO_CALENDAR }; }
     await takeOverPlanCalendar(cal);
-    const [plan, season, acts, raw] = await Promise.all([
+    const recentFrom = addDays(today, -2);
+    const [plan, season, found, raw] = await Promise.all([
       getStrengthPlan(today),
       getSeason(today),
       activities(addDays(today, -7), today, "strength", 30),
       getSetting(MAP_KEY),
     ]);
     stored = raw ? JSON.parse(raw) : {};
-    const days = season.weeks.flatMap((w) => w.days);
+    const acts = found.slice().sort((a, b) => (a.start_local ?? "").localeCompare(b.start_local ?? ""));
+    // On a Monday or Tuesday, a session from the weekend that reached Garmin late still gets its done event.
+    const lastWeek = season.weeks[0]?.days[0]?.date > recentFrom
+      ? (await getSeason(addDays(season.weeks[0].days[0].date, -1))).weeks[0]?.days
+          .filter((d) => d.date >= recentFrom && d.date < season.weeks[0].days[0].date && doneKey(acts, d.date)) ?? []
+      : [];
+    const days = [...lastWeek, ...season.weeks.flatMap((w) => w.days)];
     let removed = 0;
     if (days.length) {
       const from = `${days[0].date}T00:00:00Z`, to = `${addDays(days[days.length - 1].date, 2)}T00:00:00Z`;
@@ -176,7 +205,7 @@ async function syncOnce(today: string): Promise<SyncResult> {
         for (const k of Object.keys(stored)) if ((stored[k].cal ?? "primary") === "primary") delete stored[k];
       }
     }
-    const want = desiredEvents(days, plan.workouts, acts.slice().sort((a, b) => (a.start_local ?? "").localeCompare(b.start_local ?? "")), env("APP_URL"));
+    const want = desiredEvents(days, plan.workouts, acts, env("APP_URL"));
     let created = 0, updated = 0;
     for (const d of days) {
       let have: Stored[string] | undefined = stored[d.date];
@@ -188,13 +217,14 @@ async function syncOnce(today: string): Promise<SyncResult> {
       }
       if (e) {
         const sig = signature(e);
-        if (have?.sig === sig) { next[d.date] = have; continue; }
+        const done = doneKey(acts, d.date) ?? undefined;
+        if (have?.sig === sig) { next[d.date] = { ...have, done }; continue; }
         // Planned (all-day) to done (timed) is a patch of the same event; recreate it if GT deleted it in Google.
         const g = have ? await patchEvent(cal, have.id, e) : null;
-        if (g) { updated++; next[d.date] = { id: g.id, sig, cal }; continue; }
+        if (g) { updated++; next[d.date] = { id: g.id, sig, cal, done }; continue; }
         const n = await insertEvent(cal, e);
         created++;
-        next[d.date] = { id: n.id, sig, cal };
+        next[d.date] = { id: n.id, sig, cal, done };
       } else if (have) {
         if (d.date < today) { next[d.date] = have; continue; } // missed: keep it as a record
         await deleteEvent(cal, have.id);
@@ -236,6 +266,21 @@ export async function syncStrengthCalendarIfDue(): Promise<void> {
   if (!allowed || (last && Date.now() - Date.parse(last.at) < 10 * 60_000)) return;
   // A page load changes nothing in the plan: if a sync is already running, that one is enough.
   await syncStrengthCalendar(undefined, { queue: false }).catch((e) => console.error("strength calendar", e));
+}
+
+/**
+ * Run by the server's 15-minute tick: as soon as a strength workout reaches Garmin (or its Hevy sets do),
+ * its calendar event moves to the real time with the details. Costs one small query when nothing is new.
+ */
+export async function syncStrengthCalendarIfBehind(today = londonDate()): Promise<{ behind: string[]; result?: SyncResult | { error: string } }> {
+  if (!(await canWriteCalendar())) return { behind: [] };
+  const [acts, raw] = await Promise.all([activities(addDays(today, -2), today, "strength", 10), getSetting(MAP_KEY)]);
+  let stored: Stored = {};
+  try { stored = raw ? JSON.parse(raw) : {}; } catch { /* ignore */ }
+  const behind = behindDays(acts.slice().sort((a, b) => (a.start_local ?? "").localeCompare(b.start_local ?? "")), stored, today);
+  if (!behind.length) return { behind };
+  const result = await syncStrengthCalendar(today).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return { behind, result };
 }
 
 /**
