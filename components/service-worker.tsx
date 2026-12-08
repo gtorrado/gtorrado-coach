@@ -15,6 +15,13 @@ export function ServiceWorker() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    // In `next dev` the static file names don't change between edits, so the worker's cache-first copy would keep
+    // serving old code. Remove any worker and its caches there; production is unchanged.
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+      caches?.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+      return;
+    }
     navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
       .then((reg) => reg.active?.postMessage({ type: "warm" })).catch(() => {});
     const onMsg = (e: MessageEvent) => {

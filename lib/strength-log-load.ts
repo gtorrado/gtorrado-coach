@@ -9,7 +9,7 @@ import { detectSwap, judgeSwap, PLAN_EXERCISES } from "./coach/substitutions";
 import { swapTake } from "./coach-memory";
 import { notesFor, type NoteView } from "./session-notes";
 import { defaultSession, toExercise, typeOfTitle } from "./strength-templates";
-import { hevyOverrides, hevyWorkoutsOn, loggedFrom, syncHevyIfStale } from "./hevy/api";
+import { hevyOverrides, hevyWorkoutsOn, loggedFrom, syncHevySoon } from "./hevy/api";
 import { gymRows } from "./hevy/format";
 import { hevyNames } from "./hevy/names";
 import { plannedVsDone, type VsPlan } from "./hevy/match";
@@ -63,7 +63,7 @@ export async function getLoggedSessions(today = londonDate(), days = 14, only?: 
     const i = picked.findIndex((p) => day(p) === day(a));
     if (i < 0) picked.push(a); else if (a.description && !picked[i].description) picked[i] = a;
   }
-  await syncHevyIfStale().catch(() => null);
+  await syncHevySoon();
   const sameDay = history.filter((x) => picked.some((p) => day(p) === day(x)));
   const [checkIns, notes, hevy, overrides, efforts, ft] = await Promise.all([
     getCheckIns(picked.map(day)), notesFor({ dates: picked.map(day) }),

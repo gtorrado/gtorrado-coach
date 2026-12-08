@@ -3,12 +3,14 @@
  * every function returns nothing and the app keeps reading Hevy's sets from the Garmin description (hevy2garmin).
  * Never writes to Hevy.
  */
+import { after } from "next/server";
 import { desc, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { londonDate } from "../dates";
 import { getSetting, setSetting } from "../settings";
 
-const BASE = "https://api.hevyapp.com/v1";
+// HEVY_API_BASE lets local dev point at a fake Hevy (scripts/dev-slow.mjs); unset in production.
+const BASE = process.env.HEVY_API_BASE?.trim() || "https://api.hevyapp.com/v1";
 export const hevyKey = () => process.env.HEVY_API_KEY?.trim() || null;
 
 export type HevySet = { index: number; type: string; weight_kg: number | null; reps: number | null; duration_seconds: number | null; distance_meters: number | null; rpe: number | null };
@@ -61,6 +63,21 @@ export async function syncHevyIfStale(minutes = 30): Promise<void> {
   const last = await getSetting("hevy_last_sync").catch(() => null);
   if (last && Date.now() - Date.parse(last) < minutes * 6e4) return;
   await Promise.race([syncHevy(1).catch(() => null), new Promise((r) => setTimeout(r, 3000))]);
+}
+
+let inFlight: Promise<void> | null = null;
+
+/** For page loads: run syncHevyIfStale after the response is sent, so a tab never waits on Hevy (the next visit
+ *  shows new workouts). One sync per instance at a time, however many loaders ask. Outside a request (scripts,
+ *  tests) `after` throws, so it falls back to the blocking version. */
+export async function syncHevySoon(minutes = 30): Promise<void> {
+  if (!hevyKey() || inFlight) return;
+  const run = () => (inFlight ??= syncHevyIfStale(minutes).catch(() => {}).finally(() => { inFlight = null; }));
+  try {
+    after(run);
+  } catch {
+    await run();
+  }
 }
 
 /** The Hevy workouts on these dates, newest first per date. */

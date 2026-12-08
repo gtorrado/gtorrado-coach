@@ -25,7 +25,9 @@ export function TabBar({ ai = false }: { ai?: boolean }) {
     e.preventDefault();
     withTransition(() => new Promise<void>((done) => {
       arrived.current = done;
-      setTimeout(done, 1500); // never hold the screen if navigation stalls
+      // Hold the old screen only briefly: on a slow network a longer freeze looks like the tap did nothing.
+      // Past this, the page underneath shows the loading skeleton and the progress bar below.
+      setTimeout(done, 300);
       router.push(href);
     }));
   };
@@ -41,6 +43,7 @@ export function TabBar({ ai = false }: { ai?: boolean }) {
           </span>
         </Link>
       )}
+      {pending && <div className="nav-progress" role="progressbar" aria-label="Loading page" />}
       <nav className="tab-bar fixed inset-x-0 bottom-0 z-10"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <ul className="mx-auto flex max-w-xl justify-around">

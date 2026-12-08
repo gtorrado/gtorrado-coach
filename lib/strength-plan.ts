@@ -18,7 +18,7 @@ import { mondayOf } from "./weeks";
 import { defaultWeek, easyWeek, LONDON, weekKm, type Run } from "./strength-defaults";
 import { defaultSession, hevyPattern, parsePlanSession, sessionItems, SPLIT_WHY, toExercise, type PlanItem, type PlanSession, type PlanType, type Templates } from "./strength-templates";
 import { prescribeTarget, type PastSession } from "./strength/progression";
-import { hevyKey, hevyOverrides, syncHevyIfStale } from "./hevy/api";
+import { hevyKey, hevyOverrides, syncHevySoon } from "./hevy/api";
 import { isRecoveryWeek } from "./loops/recovery-week";
 import { hevyNames, type HevyName } from "./hevy/names";
 import { activeGymTweaks } from "./tweaks/load";
@@ -484,7 +484,7 @@ export async function getSeason(today = londonDate()): Promise<{ today: string; 
 
 export async function getStrengthPlan(today = londonDate()): Promise<StrengthPlan> {
   const mon = mondayOf(today), next = addDays(mon, 7), end = addDays(mon, 14);
-  await syncHevyIfStale().catch(() => null);
+  await syncHevySoon();
   const [gym, data, days, accepted, overrides, hevyRecent] = await Promise.all([
     db().select({ date: schema.calendarEvents.startDate, title: schema.calendarEvents.title, description: schema.calendarEvents.description }).from(schema.calendarEvents)
       .where(and(eq(schema.calendarEvents.calendar, "strength"), gte(schema.calendarEvents.startDate, addDays(mon, -42)), lte(schema.calendarEvents.startDate, end))),
