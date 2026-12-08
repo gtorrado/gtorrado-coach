@@ -64,14 +64,14 @@ export default function Demo() {
         {(() => {
           const m = demoRecoveryMetrics();
           const nums = recoveryNums(m), v = recoveryVerdict(nums, []);
-          const strip = weekStrip("2026-12-07", [
-            { date: "2026-12-07", run: { title: "W7 Mon Intervals - K200s", kind: "intervals" }, gym: null },
-            { date: "2026-12-08", run: { title: "12km Easy Run", kind: "easy" }, gym: "Upper + Core" },
-            { date: "2026-12-09", run: { title: "800m Repeats", kind: "intervals" }, gym: "Lower" },
-            { date: "2026-12-10", run: { title: "12km Easy Run", kind: "easy" }, gym: null },
-            { date: "2026-12-11", run: { title: "25km Long Run", kind: "long" }, gym: null },
-            { date: "2026-12-12", run: { title: "10km Easy Run", kind: "easy" }, gym: "Full Body" },
-          ], [{ title: "Lisbon", startDate: "2026-12-12", endDate: "2026-12-13" }]);
+          const strip = weekStrip("2026-12-08", [
+            { date: "2026-12-07", run: { title: "W7 Mon Intervals - K200s", kind: "intervals" }, gym: "Lower", runDone: true, gymDone: true },
+            { date: "2026-12-08", run: { title: "12km Easy Run", kind: "easy" }, gym: "Upper + Core", runDone: true },
+            { date: "2026-12-09", run: { title: "8km Easy Run", kind: "easy" }, gym: null },
+            { date: "2026-12-10", run: { title: "Tempo 5km", kind: "tempo" }, gym: "Full Body" },
+            { date: "2026-12-11", run: { title: "10km Easy Run", kind: "easy" }, gym: null },
+            { date: "2026-12-12", run: { title: "25km Long Run", kind: "long" }, gym: null },
+          ], [], "2026-12-07");
           const card = trainingCard({ hour: 6, week: 7, recoveryWeek: false, tomorrowRun: null, gym: null,
             run: { title: "W7 Mon Intervals - K200s", kind: "intervals", summary: "2 km warm-up, 12 × 200 m at 3:20-3:30/km with 200 m jog, 2 km cool-down", km: 12, done: false, easyPaceLimit: null } });
           const long = trainingCard({ hour: 6, week: 7, recoveryWeek: false, tomorrowRun: null, gym: { title: "Lower", done: false, why: "Legs on a hard run day, 48 h before Friday's long run." },
@@ -146,7 +146,7 @@ export default function Demo() {
           return (<>
             <div id="v3-changes">
               <ChangesCard tweaks={[
-                { id: 1, date: "2026-12-07", kind: "gym-week", title: "Strength week of 7 Dec changed", lines: ["Lower moves from Wednesday to Thursday."], status: "active", createdAt: at, undo: true },
+                { id: 1, date: "2026-12-07", kind: "gym-week", title: "Strength week of 7 Dec changed", lines: ["Upper + Core moves from Wednesday to Tuesday."], status: "active", createdAt: at, undo: true },
                 { id: 2, date: "2026-12-08", kind: "gym-swap", title: "Swapped: Back squat → Hack squat", lines: ["Keeps the point: same heavy bilateral pattern, easier to set up.", "Back squat stays in the plan for next time."], status: "active", createdAt: at, undo: true },
               ]} />
             </div>

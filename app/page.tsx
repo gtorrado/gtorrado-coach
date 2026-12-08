@@ -26,6 +26,7 @@ import { bloodsCard, dinnerCarbs, nitrateLine } from "@/lib/food/season-food";
 import { storyTime } from "@/lib/story";
 import { storyData } from "@/lib/story-load";
 import { addDays } from "@/lib/dates";
+import { activities } from "@/lib/garmin";
 import { getFeatures } from "@/lib/features";
 import { getStrengthPlan } from "@/lib/strength-plan";
 import { recoveryNums, recoveryVerdict, recoveryWhy, trainingCard, weekStrip } from "@/lib/today/v3";
@@ -50,7 +51,7 @@ export default async function Today() {
   const nowMin = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" })) % 24 * 60 + new Date().getUTCMinutes();
   const race = [...t.races].sort((x, y) => x.daysToGo - y.daysToGo).find((r) => r.daysToGo >= 0) ?? null;
   const weekdayNum = new Date(`${t.date}T12:00:00Z`).getUTCDay();
-  const [loops, meals, runCheck, learn, reds, drinks, bloods, story, rules, changes] = await Promise.all([
+  const [loops, meals, runCheck, learn, reds, drinks, bloods, story, rules, changes, weekRuns] = await Promise.all([
     fuellingFlags(t.date, t.metrics).catch(() => 0).then((ff) => loopCards(t.date, t.findings, t.loops, ff)).catch(() => null),
     ft.mealChecks ? mealCheckData(t.date, nowMin, t.loops.mealChecks).catch(() => null) : Promise.resolve(null),
     ft.runCheckIn ? runToCheckIn(t.date, Object.fromEntries(t.runs.map((r) => [t.date, r.kind]))).catch(() => null) : Promise.resolve(null),
@@ -63,6 +64,8 @@ export default async function Today() {
     ft.story && storyTime(weekdayNum, hour) ? storyData(t.date, t.metrics).catch(() => null) : Promise.resolve(null),
     // Heads-up slot: the rules table (lib/headsup/rules.ts); merged with recovery, travel, RED-S and bloods below.
     headsUpCards(t.date, hour, plan).catch(() => []), recentTweaks().catch(() => []),
+    // This week's runs so far, so the strip can tick off Monday's run on Tuesday.
+    activities(plan?.weeks[0]?.start ?? t.date, t.date, "running", 30).catch(() => []),
   ]);
   // Phase 3 timing: wake, bedtime and wind-down from GT's data (cards only, no pushes).
   const tomorrowTrip = loops?.travel.find((p) => p.trip.date === t.tomorrow.date && p.trip.departMin != null);
@@ -108,7 +111,10 @@ export default async function Today() {
     gym: gymTitle ? { title: gymTitle, done: gymDone || Boolean(todayPlan?.done), why: todayPlan?.why ?? null } : null,
     tomorrowRun: t.tomorrow.runs[0] ? { title: t.tomorrow.runs[0].title, kind: t.tomorrow.runs[0].kind, km: t.tomorrow.runs[0].distanceKm } : null,
   });
-  const strip = weekStrip(t.date, (plan?.preview ?? []).map((d) => ({ date: d.date, run: d.run, gym: d.title, gymDone: Boolean(d.done), runDone: d.date === t.date ? Boolean(run?.completed) : false })), t.trips);
+  const ranOn = new Set(weekRuns.map((a) => (a.start_local ?? "").slice(0, 10)));
+  const stripDays = plan?.weeks[0]?.days ?? plan?.preview ?? [];
+  const strip = weekStrip(t.date, stripDays.map((d) => ({ date: d.date, run: d.run, gym: d.title ?? d.done, gymDone: Boolean(d.done),
+    runDone: d.date === t.date ? Boolean(run?.completed) : d.date < t.date && ranOn.has(d.date) })), t.trips, stripDays[0]?.date ?? t.date);
   // Heads-up slot: the rules table (lib/headsup/rules.ts) plus recovery, travel, RED-S and bloods. At most 2, most important first.
   const slot: { p: number; node: React.ReactNode }[] = [
     ...(recCard ? [{ p: 0, node: <RecoveryWeekCard key="rec" {...recCard} /> }] : []),

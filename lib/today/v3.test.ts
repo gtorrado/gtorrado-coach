@@ -50,5 +50,11 @@ describe("week strip", () => {
     expect(s[4].travel).toBe("Lisbon");
     expect(s[6].date).toBe("2026-12-13");
   });
+  it("shows Monday to Sunday of this week, with past days marked", () => {
+    const s = weekStrip("2026-12-08", [{ date: "2026-12-07", run: { title: "K200s", kind: "intervals" }, gym: "Lower", runDone: true, gymDone: true }], [], "2026-12-07");
+    expect(s.map((x) => x.day)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(s[0]).toMatchObject({ past: true, today: false, done: { run: true, gym: true } });
+    expect(s[1]).toMatchObject({ past: false, today: true });
+  });
   it("short titles", () => expect(shortTitle("Kensington and Chelsea - W7 Mon Intervals - K200s")).toBe("K200s"));
 });

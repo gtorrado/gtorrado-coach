@@ -118,16 +118,17 @@ export function trainingCard(x: {
 
 // ---------- 4. This week ----------
 
-export type StripDay = { date: string; dow: string; day: number; today: boolean; run: { title: string; kind: string } | null; gym: string | null; travel: string | null; done: { run: boolean; gym: boolean } };
+export type StripDay = { date: string; dow: string; day: number; today: boolean; past: boolean; run: { title: string; kind: string } | null; gym: string | null; travel: string | null; done: { run: boolean; gym: boolean } };
 
-export function weekStrip(today: string, days: { date: string; run: { title: string; kind: string } | null; gym: string | null; runDone?: boolean; gymDone?: boolean }[], trips: { title: string; startDate: string; endDate: string }[]): StripDay[] {
+/** Monday to Sunday of today's week (from = that Monday), so what's done this week shows alongside what's to come. */
+export function weekStrip(today: string, days: { date: string; run: { title: string; kind: string } | null; gym: string | null; runDone?: boolean; gymDone?: boolean }[], trips: { title: string; startDate: string; endDate: string }[], from = today): StripDay[] {
   const out: StripDay[] = [];
   for (let i = 0; i < 7; i++) {
-    const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
+    const d = new Date(`${from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
     const date = d.toISOString().slice(0, 10);
     const x = days.find((y) => y.date === date);
     const trip = trips.find((t) => t.startDate <= date && t.endDate >= date);
-    out.push({ date, dow: d.toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" }), day: d.getUTCDate(), today: i === 0,
+    out.push({ date, dow: d.toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" }), day: d.getUTCDate(), today: date === today, past: date < today,
       run: x?.run ?? null, gym: x?.gym ?? null, travel: trip?.title ?? null, done: { run: Boolean(x?.runDone), gym: Boolean(x?.gymDone) } });
   }
   return out;

@@ -84,6 +84,9 @@ export function TrainingCardView({ c, verdict }: { c: TrainingCard; verdict: str
 
 const runIcon = (kind: string) => (kind === "long" ? "L" : ["intervals", "tempo", "threshold", "race"].includes(kind) ? "Q" : "E");
 
+/** Everything planned that day is done (a rest day isn't "done"). */
+const allDone = (x: StripDay) => Boolean(x.run || x.gym) && (!x.run || x.done.run) && (!x.gym || x.done.gym);
+
 export function WeekStrip({ days }: { days: StripDay[] }) {
   const [sel, setSel] = useState<string | null>(null);
   const d = days.find((x) => x.date === sel) ?? null;
@@ -95,10 +98,10 @@ export function WeekStrip({ days }: { days: StripDay[] }) {
           <button key={x.date} type="button" onClick={() => setSel(sel === x.date ? null : x.date)} aria-pressed={sel === x.date}
             className={`rounded-xl py-1.5 ${sel === x.date ? "bg-accent/10" : ""}`} aria-label={`${x.date}: ${[x.run?.title, x.gym, x.travel].filter(Boolean).join(", ") || "rest"}`}>
             <div className={`text-[11px] ${x.today ? "text-accent font-semibold" : "muted"}`}>{x.dow}</div>
-            <div className={`text-sm tabular-nums ${x.today ? "font-semibold" : ""}`}>{x.day}</div>
-            <div className="mt-1 flex h-4 items-center justify-center gap-0.5 text-[10px] font-semibold">
-              {x.run && <span className={`rounded px-1 ${x.done.run ? "muted line-through" : runIcon(x.run.kind) === "E" ? "muted" : "text-accent"}`}>{runIcon(x.run.kind)}</span>}
-              {x.gym && <span className={x.done.gym ? "muted" : ""}>🏋️</span>}
+            <div className={`text-sm tabular-nums ${x.today ? "font-semibold" : x.past ? "muted" : ""}`}>{x.day}{allDone(x) ? <span className="text-accent text-xs"> ✓</span> : ""}</div>
+            <div className={`mt-1 flex h-4 items-center justify-center gap-0.5 text-[10px] font-semibold`}>
+              {x.run && <span className={`rounded px-0.5 ${x.done.run ? "muted opacity-40" : runIcon(x.run.kind) === "E" ? "muted" : "text-accent"}`}>{runIcon(x.run.kind)}</span>}
+              {x.gym && <span className={x.done.gym ? "opacity-40" : ""}>🏋️</span>}
               {x.travel && <span>✈️</span>}
             </div>
           </button>
@@ -113,7 +116,7 @@ export function WeekStrip({ days }: { days: StripDay[] }) {
           {d.gym && <Link href="/strength" className="text-accent text-xs font-medium">Open in Strength ›</Link>}
         </div>
       )}
-      <p className="muted mt-1.5 text-[11px]">E easy · Q quality · L long</p>
+      <p className="muted mt-1.5 text-[11px]">E easy · Q quality · L long · ✓ all done · faded = done</p>
     </section>
   );
 }

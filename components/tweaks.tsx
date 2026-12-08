@@ -44,6 +44,21 @@ export function oneLine(t: Pick<TweakView, "kind" | "title" | "lines">): string 
     .replace(/^(.+) added on (\w+)$/, (_, a, b) => `${a} added on ${d(b)}`)).join(" · ");
 }
 
+/** Who made the change and where, so a line is never a mystery. */
+export function madeBy(kind: string): string {
+  return kind === "gym-week" ? "You, in My week" : kind.startsWith("gym") ? "You, in the gym sheet" : "Your change";
+}
+
+/** "today 18:27" / "yesterday 22:40", London time. */
+export function when(iso: string, now = new Date()): string {
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  if (day(d) === day(now)) return `today ${t}`;
+  const y = new Date(now.getTime() - 86_400_000);
+  return day(d) === day(y) ? `yesterday ${t}` : `${d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Europe/London" })} ${t}`;
+}
+
 function ChangeLine({ t }: { t: TweakView }) {
   const router = useRouter();
   const [status, setStatus] = useState(t.status);
@@ -57,7 +72,10 @@ function ChangeLine({ t }: { t: TweakView }) {
   const text = oneLine(t);
   return (
     <li className="flex items-center justify-between gap-3 py-2">
-      <span className={`min-w-0 truncate text-sm ${status === "undone" ? "muted line-through" : ""}`} title={text}>{text}</span>
+      <span className="min-w-0">
+        <span className={`block truncate text-sm ${status === "undone" ? "muted line-through" : ""}`} title={text}>{text}</span>
+        <span className="muted block text-xs">{madeBy(t.kind)} · {when(t.createdAt)}</span>
+      </span>
       {status === "undone" ? <span className="muted shrink-0 text-xs">Undone</span>
         : t.undo && <button type="button" disabled={busy} onClick={undo} className="text-accent shrink-0 px-2 py-1 text-sm font-medium">Undo</button>}
     </li>
