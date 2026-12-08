@@ -207,7 +207,9 @@ async function syncOnce(today: string): Promise<SyncResult> {
     }
     const want = desiredEvents(days, plan.workouts, acts, env("APP_URL"));
     let created = 0, updated = 0;
-    for (const d of days) {
+    // One day Google refuses must not stop every other day (a 400 on Monday kept the whole week stale on 7 Dec).
+    let firstError: unknown = null;
+    for (const d of days) try {
       let have: Stored[string] | undefined = stored[d.date];
       const e = want[d.date];
       // Made on another calendar (the main one, before the strength calendar existed): remove it there, recreate here.
@@ -231,7 +233,11 @@ async function syncOnce(today: string): Promise<SyncResult> {
         gone.add(d.date);
         removed++;
       }
+    } catch (e) {
+      firstError ??= e;
+      if (stored[d.date] && !next[d.date] && !gone.has(d.date)) next[d.date] = stored[d.date];
     }
+    if (firstError) throw firstError;
     // Last weeks' entries leave the store: their events stay in the calendar as they are.
     await setSetting(MAP_KEY, JSON.stringify(next));
     await setStatus({ at: new Date().toISOString(), ok: true });

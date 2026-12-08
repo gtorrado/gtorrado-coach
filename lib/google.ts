@@ -114,9 +114,21 @@ export async function insertEvent(calendarId: string, e: NewEvent): Promise<GEve
   return (await gcalWrite<GEvent>("POST", `/calendars/${encodeURIComponent(calendarId)}/events`, e))!;
 }
 
+/**
+ * Pure: a PATCH merges into the event's start/end, so turning an all-day event into a timed one (a session done)
+ * must clear "date" (and the reverse "dateTime"), or Google answers 400 "Invalid start time".
+ */
+export function patchBody(e: Partial<NewEvent>): Record<string, unknown> {
+  const when = (w: NewEvent["start"] | undefined) => !w ? undefined : "date" in w ? { date: w.date, dateTime: null, timeZone: null } : { ...w, date: null };
+  const out: Record<string, unknown> = { ...e };
+  if (e.start) out.start = when(e.start);
+  if (e.end) out.end = when(e.end);
+  return out;
+}
+
 /** Null when the event no longer exists. */
 export async function patchEvent(calendarId: string, id: string, e: Partial<NewEvent>): Promise<GEvent | null> {
-  const r = await gcalWrite<GEvent>("PATCH", `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`, e);
+  const r = await gcalWrite<GEvent>("PATCH", `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`, patchBody(e));
   // A deleted event can still be fetched as "cancelled"; treat it as gone.
   return r && r.status === "cancelled" ? null : r;
 }
