@@ -8,6 +8,8 @@ export const WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly", WRITE_SCOPE];
 const REFRESH_KEY = "google_refresh_token";
 const SCOPES_KEY = "google_scopes";
+/** Set when Google refuses the stored refresh token (expired or revoked); cleared by the next sign-in. */
+const DEAD_KEY = "google_token_dead";
 
 export function redirectUri() {
   return `${env("APP_URL")}/api/auth/callback`;
@@ -50,7 +52,7 @@ export async function exchangeCode(code: string): Promise<{ email: string; hasCa
   if (!claims.email_verified) throw new Error("Google email not verified");
   const email = String(claims.email).toLowerCase();
   if (email !== env("ALLOWED_EMAIL").toLowerCase()) return { email, hasCalendar: false };
-  if (t.refresh_token) await setSetting(REFRESH_KEY, encrypt(t.refresh_token));
+  if (t.refresh_token) { await setSetting(REFRESH_KEY, encrypt(t.refresh_token)); await setSetting(DEAD_KEY, ""); cached = null; }
   if (t.scope) await setSetting(SCOPES_KEY, t.scope);
   return { email, hasCalendar: (t.scope ?? "").includes("calendar.readonly") };
 }
@@ -65,9 +67,20 @@ export async function canWriteCalendar() {
   return Boolean(token) && (scopes ?? "").includes(WRITE_SCOPE);
 }
 
-/** Ask Google for consent (and so a fresh refresh token) until the stored token also covers writing events. */
+/** When Google last refused the stored sign-in (expired or revoked), or null while it works. */
+export async function signInExpiredAt(): Promise<string | null> {
+  return (await getSetting(DEAD_KEY).catch(() => null)) || null;
+}
+
+/** Pure: Google's answer when a refresh token is expired or revoked. */
+export const isDeadToken = (message: string) => /invalid_grant/.test(message);
+
+/**
+ * Ask Google for consent (and so a fresh refresh token) until the stored token also covers writing events,
+ * and whenever the stored one has died: without consent Google sends no new refresh token.
+ */
 export async function needsConsent() {
-  return !(await canWriteCalendar());
+  return !(await canWriteCalendar()) || Boolean(await signInExpiredAt());
 }
 
 // Keyed by the stored refresh token: after GT signs in again (say, to allow writing events),
@@ -78,7 +91,11 @@ async function accessToken(): Promise<string> {
   const stored = await getSetting(REFRESH_KEY);
   if (!stored) throw new Error("Google Calendar isn't connected: sign in again from Settings.");
   if (cached && cached.key === stored && cached.exp > Date.now() + 60_000) return cached.token;
-  const t = await tokenRequest({ refresh_token: decrypt(stored), grant_type: "refresh_token" });
+  const t = await tokenRequest({ refresh_token: decrypt(stored), grant_type: "refresh_token" }).catch(async (e: Error) => {
+    if (!isDeadToken(e.message)) throw e;
+    if (!(await signInExpiredAt())) await setSetting(DEAD_KEY, new Date().toISOString());
+    throw new Error("Your Google sign-in has expired: tap Reconnect Google on Today (or Settings) and sign in again.");
+  });
   cached = { key: stored, token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
   return t.access_token;
 }
