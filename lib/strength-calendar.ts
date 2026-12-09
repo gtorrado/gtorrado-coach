@@ -290,6 +290,42 @@ export async function syncStrengthCalendarIfBehind(today = londonDate()): Promis
 }
 
 /**
+ * Pure: the workouts the calendar should show by now but doesn't: logged more than an hour ago (end of the session,
+ * London wall-clock) and still behind. The safety net on Today, so a calendar failure can't go unnoticed.
+ */
+export function overdueDays(done: ActivitySummary[], stored: Stored, today: string, nowLocal: string): { date: string; name: string }[] {
+  return behindDays(done, stored, today).flatMap((d) => {
+    const a = doneAct(done, d)!;
+    const end = localPlus(a.start_local!, (a.duration_min ?? 45) + 60);
+    return end <= nowLocal ? [{ date: d, name: a.name ?? "Strength" }] : [];
+  });
+}
+
+/** Today's heads-up when a done session still isn't on the calendar an hour later, with the reason. */
+export async function calendarAlert(today = londonDate()): Promise<import("./headsup/rules").HeadsUp | null> {
+  const [allowed, acts, raw, status] = await Promise.all([
+    canWriteCalendar(), activities(addDays(today, -2), today, "strength", 10), getSetting(MAP_KEY), calendarStatus(),
+  ]);
+  if (!allowed) return null;
+  let stored: Stored = {};
+  try { stored = raw ? JSON.parse(raw) : {}; } catch { /* ignore */ }
+  const nowLocal = new Date().toLocaleString("sv-SE", { timeZone: TZ }).replace(" ", "T");
+  const late = overdueDays(acts.slice().sort((a, b) => (a.start_local ?? "").localeCompare(b.start_local ?? "")), stored, today, nowLocal);
+  if (!late.length) return null;
+  const err = status.last && !status.last.ok ? status.last.message : null;
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  return {
+    id: "calendar-behind", area: "strength", priority: 0,
+    title: `Your calendar doesn't show ${late.map((x) => `${x.name} (${dow(x.date)})`).join(" and ")} yet`,
+    why: [
+      err ? `Google Calendar said: ${err}` : "The app checks every 15 minutes and hasn't managed to update it.",
+      "Tap Retry: it tries straight away. If it still fails, send Claude a screenshot of this card.",
+    ],
+    action: { label: "Retry", href: "/settings#strength-calendar" },
+  };
+}
+
+/**
  * Once: the plan's own sessions from TAKEOVER_FROM on are replaced by the app's. Before deleting them, every plan
  * session (past ones too) is saved in the app, because their descriptions hold the session contents week by week.
  */

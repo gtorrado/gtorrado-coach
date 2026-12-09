@@ -80,7 +80,7 @@ export default async function Settings() {
         <p className="text-sm">Garmin: last sync {when(garmin.lastSyncUtc)}{garmin.lastError ? <span className="text-bad"> · {garmin.lastError}</span> : null}</p>
         <p className="text-sm">Google Calendar: {google ? `connected, synced ${when(calSynced)}` : <a className="text-accent" href="/api/auth/login">not connected: sign in again</a>}</p>
         <ActionButton url="/api/calendar/sync" label="Sync calendars now" done="Synced" />
-        <p className="text-sm">Strength sessions on Google Calendar: {!strengthCal.allowed
+        <p id="strength-calendar" className="scroll-mt-6 text-sm">Strength sessions on Google Calendar: {!strengthCal.allowed
           ? <a className="text-accent" href="/api/auth/login">not allowed yet: sign in again and tick &quot;see, edit, create and delete events&quot;</a>
           : strengthCal.last ? (strengthCal.last.ok ? `last updated ${when(strengthCal.last.at)}` : <span className="text-bad">failed {when(strengthCal.last.at)}: {strengthCal.last.message}</span>) : "not run yet"}</p>
         {strengthCal.allowed && <ActionButton url="/api/strength-calendar/sync" label="Put my strength plan on Google Calendar now" done="Done" />}

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import Link from "next/link";
-import { syncStrengthCalendarIfDue } from "@/lib/strength-calendar";
+import { calendarAlert, syncStrengthCalendarIfDue } from "@/lib/strength-calendar";
 import { getDayReviews } from "@/lib/review";
 import { getToday } from "@/lib/today";
 import { nextAction } from "@/lib/today/next-action";
@@ -51,7 +51,7 @@ export default async function Today() {
   const nowMin = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" })) % 24 * 60 + new Date().getUTCMinutes();
   const race = [...t.races].sort((x, y) => x.daysToGo - y.daysToGo).find((r) => r.daysToGo >= 0) ?? null;
   const weekdayNum = new Date(`${t.date}T12:00:00Z`).getUTCDay();
-  const [loops, meals, runCheck, learn, reds, drinks, bloods, story, rules, changes, weekRuns] = await Promise.all([
+  const [loops, meals, runCheck, learn, reds, drinks, bloods, story, rules, changes, weekRuns, calAlert] = await Promise.all([
     fuellingFlags(t.date, t.metrics).catch(() => 0).then((ff) => loopCards(t.date, t.findings, t.loops, ff)).catch(() => null),
     ft.mealChecks ? mealCheckData(t.date, nowMin, t.loops.mealChecks).catch(() => null) : Promise.resolve(null),
     ft.runCheckIn ? runToCheckIn(t.date, Object.fromEntries(t.runs.map((r) => [t.date, r.kind]))).catch(() => null) : Promise.resolve(null),
@@ -66,6 +66,8 @@ export default async function Today() {
     headsUpCards(t.date, hour, plan).catch(() => []), ft.changesCard ? recentTweaks().catch(() => []) : Promise.resolve([]),
     // This week's runs so far, so the strip can tick off Monday's run on Tuesday.
     activities(plan?.weeks[0]?.start ?? t.date, t.date, "running", 30).catch(() => []),
+    // Safety net: a done session still not on the calendar an hour later shows here, with the reason.
+    calendarAlert(t.date).catch(() => null),
   ]);
   // Phase 3 timing: wake, bedtime and wind-down from GT's data (cards only, no pushes).
   const tomorrowTrip = loops?.travel.find((p) => p.trip.date === t.tomorrow.date && p.trip.departMin != null);
@@ -122,6 +124,7 @@ export default async function Today() {
     ...(reds?.last?.verdict.raise && reds.last.date >= addDays(t.date, -7) ? [{ p: 1, node: <RedsRaiseCard key="reds" text={reds.last.verdict.text} flags={reds.last.flags} doctor={reds.last.verdict.doctor} /> }] : []),
     ...(bloods ? [{ p: 3, node: <BloodsCard key="bloods" {...bloods} /> }] : []),
     // The bloods card above has Done and Change date, so the rule's own bloods card isn't needed with it.
+    ...(calAlert ? [{ p: 0, node: <HeadsUpCard key={calAlert.id} h={{ ...calAlert, proposal: null }} /> }] : []),
     ...rules.filter((h) => !(bloods && h.id === "bloods")).map((h) => ({ p: h.priority, node: <HeadsUpCard key={h.id} h={h} /> })),
   ];
   const heads = slot.sort((x, y) => x.p - y.p).slice(0, 2).map((x) => x.node);
