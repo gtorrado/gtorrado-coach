@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/google";
 import { createSession } from "@/lib/session";
 import { env } from "@/lib/env";
+
+export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
   const base = env("APP_URL");
@@ -14,6 +16,12 @@ export async function GET(req: NextRequest) {
     const { email } = await exchangeCode(code);
     if (email !== env("ALLOWED_EMAIL").toLowerCase()) return NextResponse.redirect(`${base}/login?error=not-allowed`);
     await createSession(email);
+    // A fresh sign-in (say, after Google ended the old one): bring both calendars up to date straight away.
+    after(async () => {
+      const [{ syncCalendars }, { syncStrengthCalendar }] = await Promise.all([import("@/lib/calendar-sync"), import("@/lib/strength-calendar")]);
+      await syncCalendars().catch((e) => console.error("calendar sync", e));
+      await syncStrengthCalendar().catch((e) => console.error("strength calendar", e));
+    });
     const res = NextResponse.redirect(`${base}/`);
     res.cookies.delete("oauth_state");
     return res;

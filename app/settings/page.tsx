@@ -2,7 +2,7 @@ import { desc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ActionButton, PushToggle } from "@/components/actions";
 import { lastSync } from "@/lib/garmin";
-import { hasRefreshToken } from "@/lib/google";
+import { hasRefreshToken, signInExpiredAt } from "@/lib/google";
 import { aiEnabled } from "@/lib/ai/flag";
 import { monthCost } from "@/lib/ai/llm";
 import { getSetting } from "@/lib/settings";
@@ -38,7 +38,7 @@ export default async function Settings() {
   const [briefOn, pushedToday] = await Promise.all([briefingPushOn(), pushesOn(today)]);
   const [cost, google, calSynced, garmin, jobs, strengthCal, hevySynced, overrides, templates, plan] = await Promise.all([
     monthCost(),
-    hasRefreshToken(),
+    hasRefreshToken().then(async (has) => has && !(await signInExpiredAt())),
     getSetting("calendar_synced_at"),
     lastSync().catch(() => ({ lastSyncUtc: null, lastError: "Garmin tables not found in the database" })),
     db().select().from(schema.jobRuns).orderBy(desc(schema.jobRuns.createdAt)).limit(5),
@@ -78,7 +78,7 @@ export default async function Settings() {
       <section className="card space-y-2">
         <h2 className="font-semibold">Data</h2>
         <p className="text-sm">Garmin: last sync {when(garmin.lastSyncUtc)}{garmin.lastError ? <span className="text-bad"> · {garmin.lastError}</span> : null}</p>
-        <p className="text-sm">Google Calendar: {google ? `connected, synced ${when(calSynced)}` : <a className="text-accent" href="/api/auth/login">not connected: sign in again</a>}</p>
+        <p className="text-sm">Google Calendar: {google ? `connected, synced ${when(calSynced)}` : <a className="text-accent font-medium" href="/api/auth/login">sign-in expired or missing: Reconnect Google ›</a>}</p>
         <ActionButton url="/api/calendar/sync" label="Sync calendars now" done="Synced" />
         <p id="strength-calendar" className="scroll-mt-6 text-sm">Strength sessions on Google Calendar: {!strengthCal.allowed
           ? <a className="text-accent" href="/api/auth/login">not allowed yet: sign in again and tick &quot;see, edit, create and delete events&quot;</a>

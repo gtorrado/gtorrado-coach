@@ -8,7 +8,7 @@ import { addDays, londonDate } from "./dates";
 import { syncCalendarsIfDue } from "./calendar-sync";
 import { CALENDARS, env, TZ } from "./env";
 import { activities, type ActivitySummary } from "./garmin";
-import { canWriteCalendar, deleteEvent, insertEvent, listCalendars, listEvents, patchEvent, type GEvent, type NewEvent } from "./google";
+import { canWriteCalendar, signInExpiredAt, deleteEvent, insertEvent, listCalendars, listEvents, patchEvent, type GEvent, type NewEvent } from "./google";
 import { getSetting, releaseLease, setSetting, takeLease } from "./settings";
 import { getSeason, getStrengthPlan, SNAPSHOT_KEY, type PlanDay, type TodayWorkout } from "./strength-plan";
 
@@ -303,9 +303,19 @@ export function overdueDays(done: ActivitySummary[], stored: Stored, today: stri
 
 /** Today's heads-up when a done session still isn't on the calendar an hour later, with the reason. */
 export async function calendarAlert(today = londonDate()): Promise<import("./headsup/rules").HeadsUp | null> {
-  const [allowed, acts, raw, status] = await Promise.all([
-    canWriteCalendar(), activities(addDays(today, -2), today, "strength", 10), getSetting(MAP_KEY), calendarStatus(),
+  const [allowed, acts, raw, status, expired] = await Promise.all([
+    canWriteCalendar(), activities(addDays(today, -2), today, "strength", 10), getSetting(MAP_KEY), calendarStatus(), signInExpiredAt(),
   ]);
+  // Google ends the sign-in (every 7 days while the Google app is in Testing): nothing reaches or leaves the calendars.
+  if (expired) return {
+    id: "google-reconnect", area: "strength", priority: 0,
+    title: "Reconnect Google: your calendars stopped updating",
+    why: [
+      "Google ended the app's sign-in, so your strength sessions can't move to the time you trained and Runna changes don't come in.",
+      "Tap Reconnect Google, pick your account and allow everything. It takes 20 seconds; the calendar catches up straight after.",
+    ],
+    action: { label: "Reconnect Google", href: "/api/auth/login" },
+  };
   if (!allowed) return null;
   let stored: Stored = {};
   try { stored = raw ? JSON.parse(raw) : {}; } catch { /* ignore */ }

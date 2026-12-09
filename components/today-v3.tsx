@@ -194,7 +194,9 @@ export function HeadsUpCard({ h }: { h: import("@/lib/headsup/load").HeadsUpView
       <div className="eyebrow !text-accent !text-[11px]">{AREA[h.area]}</div>
       <p className="font-medium leading-snug">{h.title}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        {h.action?.href && <Link href={h.action.href} className="text-accent text-xs font-medium">{h.action.label} ›</Link>}
+        {h.action?.href && (h.action.href.startsWith("/api/")
+          ? <a href={h.action.href} className="bg-accent rounded-full px-4 py-2 text-xs font-medium text-white">{h.action.label}</a>
+          : <Link href={h.action.href} className="text-accent text-xs font-medium">{h.action.label} ›</Link>)}
         {p && !done && <button type="button" disabled={busy} onClick={accept} className="bg-accent rounded-full px-3 py-1 text-xs font-medium text-white disabled:opacity-60">{h.action!.label}</button>}
         {done && <span className="text-good text-xs font-medium">{status === "declined" ? "Kept as planned" : `Done: ${String(p.payload.to)}`}{p.type === "swap-run" && status !== "declined" ? ". Change it in Runna too." : ""}</span>}
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-accent text-xs font-medium">{open ? "Hide" : "Why?"}</button>

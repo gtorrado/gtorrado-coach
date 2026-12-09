@@ -186,6 +186,13 @@ export default function Demo() {
               {all.slice(0, 2).map((h) => <HeadsUpCard key={h.id} h={h} />)}
               <TrainingCardView c={card} verdict={null} />
             </div>
+            <div id="v3-h-reconnect">
+              <HeadsUpCard h={{ id: "google-reconnect", area: "strength", priority: 0, proposal: null,
+                title: "Reconnect Google: your calendars stopped updating",
+                why: ["Google ended the app's sign-in, so your strength sessions can't move to the time you trained and Runna changes don't come in.",
+                  "Tap Reconnect Google, pick your account and allow everything. It takes 20 seconds; the calendar catches up straight after."],
+                action: { label: "Reconnect Google", href: "/api/auth/login" } }} />
+            </div>
             <div id="v3-h-all" className="space-y-3">
               <p className="eyebrow">Every card that fired, in order (Today shows the first 2)</p>
               {all.map((h) => <HeadsUpCard key={h.id} h={h} />)}
