@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { behindDays, dedupe, desiredEvents, doneKey, localPlus, signature } from "./strength-calendar";
+import { behindDays, overdueDays, dedupe, desiredEvents, doneKey, localPlus, signature } from "./strength-calendar";
 import type { GEvent } from "./google";
 import type { PlanDay } from "./strength-plan";
 
@@ -75,5 +75,12 @@ describe("strength calendar", () => {
     expect(behindDays([sets], { "2026-12-07": { id: "e", sig: "s", done: doneKey([bare], "2026-12-07")! } }, "2026-12-08")).toEqual(["2026-12-07"]);
     // Up to date: nothing to do. Older than two days: left alone.
     expect(behindDays([sets, old], { "2026-12-07": { id: "e", sig: "s", done: "1:2" } }, "2026-12-08")).toEqual([]);
+  });
+
+  it("flags a workout still missing from the calendar an hour after it ended", () => {
+    const a = { id: 2, name: "Upper + Core", type: "strength_training", start_local: "2026-12-08 19:15:28", duration_min: 35, description: "• Lat Pulldown: 75×8" } as never;
+    expect(overdueDays([a], {}, "2026-12-08", "2026-12-08T20:30:00")).toEqual([]);
+    expect(overdueDays([a], {}, "2026-12-08", "2026-12-08T20:51:00")).toEqual([{ date: "2026-12-08", name: "Upper + Core" }]);
+    expect(overdueDays([a], { "2026-12-08": { id: "e", sig: "s", done: "2:1" } }, "2026-12-09", "2026-12-09T10:00:00")).toEqual([]);
   });
 });
