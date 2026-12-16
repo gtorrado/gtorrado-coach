@@ -8,7 +8,8 @@ import { activities, daySummaries } from "@/lib/garmin";
 import { repReview } from "@/lib/runna";
 import { addDays } from "@/lib/dates";
 import { getRaces } from "@/lib/races";
-import { bodyEntries, reviewCheckIns, shoes } from "@/lib/loops/load";
+import { bodyEntries, reviewCheckIns } from "@/lib/loops/load";
+import { shoeBook } from "@/lib/shoes/load";
 import { bodyTrend, weeklyPct } from "@/lib/loops/body";
 import { getBloods } from "@/lib/food/load";
 import { fitToTime } from "@/lib/workout-time";
@@ -38,7 +39,7 @@ export function gymContext(plan: StrengthPlan | null, today: string): Pick<Heads
 
 export async function headsUpContext(today: string, hour: number, plan: StrengthPlan | null): Promise<HeadsUpCtx> {
   const from = addDays(today, -14), to = addDays(today, 8);
-  const [runna, checks, garminRuns, strength, days, events, races, shoeList, bloods, body] = await Promise.all([
+  const [runna, checks, garminRuns, strength, days, events, races, book, bloods, body] = await Promise.all([
     db().select().from(schema.runnaSessions).where(and(gte(schema.runnaSessions.date, from), lte(schema.runnaSessions.date, to))).catch(() => []),
     reviewCheckIns(from, today).catch(() => ({} as Awaited<ReturnType<typeof reviewCheckIns>>)),
     activities(from, today, "running", 60).catch(() => []),
@@ -46,7 +47,7 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
     daySummaries(addDays(today, -2), today).catch(() => []),
     db().select().from(schema.calendarEvents).where(and(inArray(schema.calendarEvents.calendar, ["primary"]), gte(schema.calendarEvents.startDate, today), lte(schema.calendarEvents.startDate, addDays(today, 1)))).catch(() => []),
     getRaces(today).catch(() => []),
-    shoes(today).catch(() => []),
+    shoeBook(today).catch(() => null),
     getBloods().catch(() => null),
     bodyEntries(today).catch(() => []),
   ]);
@@ -62,7 +63,6 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
     };
   }).sort((a, b) => a.date.localeCompare(b.date));
   const sleep = [...days].sort((a, b) => b.date.localeCompare(a.date)).map((d) => (typeof d.sleep?.total_h === "number" ? d.sleep.total_h : null));
-  const race = shoeList.find((s) => s.shoe.race);
   const pct = weeklyPct(bodyTrend(body, today));
   return {
     date: today, hour, runs,
@@ -72,7 +72,7 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
     sleepH: sleep,
     events: events.map((e) => ({ date: e.startDate, title: e.title, startMin: e.allDay || !e.startAt ? null : londonMin(e.startAt) })),
     races: races.map((r) => ({ name: r.name, short: r.short, date: r.date, distanceKm: r.distanceKm })),
-    raceShoe: race ? { name: race.shoe.name, km: race.km } : null,
+    shoes: book?.alerts ?? [],
     bloodsDue: bloods?.due && !(bloods.done && bloods.done >= bloods.due) ? bloods.due : null,
     weightTrend: pct == null ? null : { pctPerWeek: pct },
   };

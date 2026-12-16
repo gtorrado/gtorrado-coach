@@ -10,7 +10,8 @@ import { getSetting, setSetting } from "../settings";
 import { createProposal, proposalsByKeys, type ProposalView } from "../proposals";
 import { RACES } from "../dates";
 import type { Finding } from "../coach/engine";
-import { EMPTY_RUN_CHECKIN, SHOES, shoeStatus, suggestShoe, type RunCheckIn, type ShoeStatus } from "./run-checkin";
+import { EMPTY_RUN_CHECKIN, suggestShoe, type RunCheckIn, type ShoeStatus } from "./run-checkin";
+import { shoeBook } from "../shoes/load";
 import { tripsFrom, travelPlans, type CalEvent, type PlannedRun, type TravelPlan } from "./travel";
 import { recoveryState, type RecoveryState } from "./recovery-week";
 import type { TimingOverrides } from "./timing";
@@ -59,45 +60,16 @@ export async function saveRunCheckIn(row: RunCheckInRow) {
 }
 
 /**
- * Shoe mileage. v3: the shoe comes from the gear GT set on the run in Garmin Connect (matched to the rotation by
- * name, so "Novablast 6" or "ASICS Novablast 6" both count); an old check-in answer fills in runs without gear.
+ * Shoe mileage, in the old shape (Settings, Today). The shoe log (lib/shoes) holds the rules: GT's km as of
+ * 16 Dec 2026 plus each run since, with the shoe stated or inferred from the rotation rules.
  */
 export async function shoes(today: string): Promise<ShoeStatus[]> {
-  const [rows, s, geared] = await Promise.all([
-    db().select().from(schema.runCheckins).catch(() => []),
-    loopSettings(),
-    runGear(addDays(today, -400), today).catch(() => []),
-  ]);
-  const london = RACES.find((r) => r.name.includes("London"))?.date ?? "2027-04-25";
-  const fromGear = new Set(geared.map((g) => g.id));
-  const runs = [
-    ...geared.flatMap((g) => { const shoe = matchShoe(g.gear); return shoe ? [{ shoe, km: g.km, date: g.date, racePace: g.racePace }] : []; }),
-    ...rows.filter((r) => !fromGear.has(r.activityId)).flatMap((r) => {
-      const c = r.data as Partial<RunCheckIn>;
-      return c.shoe && r.km ? [{ shoe: c.shoe, km: r.km, date: r.date, racePace: ["tempo", "threshold", "race", "intervals"].includes(r.kind ?? "") }] : [];
-    }),
-  ];
-  return shoeStatus(SHOES.map((x) => ({ ...x, startKm: s.shoeStartKm[x.name] ?? 0 })), runs, today, london);
-}
-
-/** The rotation shoe a Garmin gear name refers to. */
-export function matchShoe(gear: string[]): string | null {
-  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-  for (const g of gear) {
-    const hit = SHOES.find((s) => norm(g).includes(norm(s.name)) || norm(s.name).includes(norm(g)));
-    if (hit) return hit.name;
-  }
-  return null;
-}
-
-/** Runs with gear set in Garmin Connect (stored by the coach server since 7 Dec 2026). */
-async function runGear(from: string, to: string): Promise<{ id: number; date: string; km: number; gear: string[]; racePace: boolean }[]> {
-  const s = sql();
-  const rows = await s<{ id: number; start_local: string; km: number | null; gear: string[] | null; name: string | null }[]>`
-    SELECT id, start_local, (summary->>'distance_km')::float AS km, details->'extra_metrics'->'gear' AS gear, summary->>'name' AS name
-    FROM ${s(GARMIN)}.activities
-    WHERE type ILIKE '%running%' AND substr(start_local, 1, 10) BETWEEN ${from} AND ${to} AND details->'extra_metrics' ? 'gear'`;
-  return rows.flatMap((r) => (Array.isArray(r.gear) && r.km ? [{ id: Number(r.id), date: r.start_local.slice(0, 10), km: r.km, gear: r.gear, racePace: /interval|tempo|threshold|race|repeat|over|pace/i.test(r.name ?? "") }] : []));
+  const b = await shoeBook(today);
+  return b.status.filter((x) => x.state !== "retired").map((x) => ({
+    shoe: { name: x.pair.short, role: x.pair.roleLabel, startKm: x.pair.baseKm, retireKm: [x.pair.warnKm ?? 0, x.pair.retireKm ?? 0] as [number, number], race: x.pair.role === "super" },
+    km: x.km, state: x.state === "retire" ? "retire" : x.state === "warn" ? "near" : "ok",
+    note: b.alerts.find((a) => a.id.endsWith(`:${x.pair.id}`))?.title ?? null,
+  }));
 }
 
 // ---------- N2 body entries ----------

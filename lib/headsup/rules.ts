@@ -24,8 +24,8 @@ export type HeadsUpCtx = {
   /** Calendar events today and tomorrow (primary calendar), for dinners out. */
   events: { date: string; title: string; startMin: number | null }[];
   races: { name: string; short: string; date: string; distanceKm: number }[];
-  /** Race shoe km so far (Garmin gear or check-ins). */
-  raceShoe: { name: string; km: number } | null;
+  /** Shoe-log heads-ups (lib/shoes/rotation.ts shoeAlerts): order, retire, first run, race shoes. */
+  shoes: { id: string; priority: number; title: string; why: string[] }[];
   bloodsDue: string | null;
   weightTrend: null | { pctPerWeek: number };
 };
@@ -209,16 +209,6 @@ export const RULES: Rule[] = [
   },
   // ---------- Race and season ----------
   {
-    id: "race-shoe", area: "race", priority: 2, timing: "Within 14 days of a race, if the race shoe has under 30 km",
-    fire: (c) => {
-      const race = c.races.find((r) => between(r.date, c.date, add(c.date, 14)));
-      if (!race || !c.raceShoe || c.raceShoe.km >= 30) return null;
-      return { title: `${c.raceShoe.name} has ${Math.round(c.raceShoe.km)} km before ${race.short}: use it in the next pace session`,
-        why: ["Nothing new on race day: shoes need 20-40 km to check fit, blisters and how they feel at race pace.",
-          "Wear them for the next quality run or marathon-pace segment, not a long easy run."], action: null };
-    },
-  },
-  {
     id: "race-week", area: "race", priority: 1, timing: "The 7 days before a race",
     fire: (c) => {
       const race = c.races.find((r) => between(r.date, c.date, add(c.date, 7)));
@@ -263,6 +253,8 @@ export function headsUps(c: HeadsUpCtx): HeadsUp[] {
     const x = r.fire(c);
     if (x) out.push({ id: r.id, area: r.area, priority: r.priority, ...x });
   }
+  for (const s of c.shoes ?? []) out.push({ id: s.id, area: s.id.includes("race") || s.id.includes("marathon") ? "race" : "training", priority: s.priority, title: s.title, why: s.why,
+    action: { label: "Shoes", href: "/running?open=shoes#shoes" } });
   for (const s of SEASON) if (between(c.date, s.from, s.to)) out.push({ id: `season:${s.from}`, area: "race", priority: 3, title: s.title, why: s.why, action: null });
   return out.sort((a, b) => a.priority - b.priority);
 }

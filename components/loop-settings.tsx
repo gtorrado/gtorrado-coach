@@ -67,15 +67,10 @@ export function LoopSettingsForm({ s, derived, mondays, runnaRecovery, shoeKm, s
       </div>
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Shoes</h3>
-        <p className="muted text-xs">Km counted from your run check-ins. Add the km each pair had before.</p>
+        <p className="muted text-xs">Km from your shoe log (16 Dec) plus every run since. Change a run&apos;s shoe in its review; order, add or retire pairs under Running → Shoes.</p>
         {shoeKm.map((x) => (
           <div key={x.name} className="space-y-0.5">
-            <label className="flex items-center justify-between gap-3 text-sm">
-              <span>{x.name} <span className="muted tabular-nums">· {x.km} km</span></span>
-              <input inputMode="numeric" defaultValue={v.shoeStartKm[x.name] ?? ""} placeholder="km before" aria-label={`${x.name} km before`}
-                onBlur={(e) => { const n = Number(e.target.value); if (e.target.value === "" || (n >= 0 && n <= 3000)) save({ shoeStartKm: { ...v.shoeStartKm, [x.name]: e.target.value === "" ? 0 : n } }); }}
-                className="w-24 rounded-xl border line bg-transparent px-2 py-1.5 text-right text-sm tabular-nums" />
-            </label>
+            <div className="flex items-center justify-between gap-3 text-sm"><span>{x.name}</span><span className="muted tabular-nums">{x.km} km</span></div>
             {x.note && <p className="text-warn text-xs">{x.note}</p>}
           </div>
         ))}

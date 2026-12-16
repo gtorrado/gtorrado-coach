@@ -21,6 +21,8 @@ import { ForecastChart, IntensityBar } from "@/components/forecast-chart";
 import { FoodInsights } from "@/components/food-insights";
 import { SeasonTimeline } from "@/components/season-timeline";
 import { RunReview } from "@/components/run-review";
+import { ShoesCard } from "@/components/shoes";
+import { demoShoeBook } from "@/lib/demo/shoes";
 import { HiddenFeatures } from "@/components/hidden-features";
 import { DEFAULT_FEATURES, FEATURES } from "@/lib/features";
 import { DoneSheetPreview } from "@/components/done-sheet-preview";
@@ -60,6 +62,22 @@ export default function Demo() {
         <h1 className="large-title">Demo</h1>
         <p className="muted text-sm">Fixture data: GT&apos;s logs to 30 Nov, Wed 2 Dec</p>
       </header>
+      <div id="shoes-demo" className="space-y-3">
+        {(() => {
+          const book = demoShoeBook();
+          const cards = book.alerts.map((x) => ({ id: x.id, area: (x.id.includes("race") || x.id.includes("marathon") ? "race" : "training") as "race" | "training", priority: x.priority, title: x.title, why: x.why, action: { label: "Shoes", href: "/running?open=shoes#shoes" }, proposal: null }));
+          return (<>
+            <div id="shoes-headsups" className="space-y-3">{cards.map((h) => <HeadsUpCard key={h.id} h={h} />)}</div>
+            <div id="shoes-review"><section className="card space-y-3"><div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Today</span></div>
+              <div className="font-semibold">W8 Wed Tempo - Tempo 7km</div>
+              <RunReview r={demoReview()} stats="11.3 km · 4:39/km · HR 163 · RPE 7" shoe={{ tag: book.tags[3], options: book.options }} /></section></div>
+            <div id="shoes-review-easy"><section className="card space-y-3"><div className="flex items-baseline justify-between"><h2>Last session</h2><span className="muted text-xs">Tue</span></div>
+              <div className="font-semibold">W8 Tue Easy Run #3</div>
+              <RunReview r={demoReview()} stats="11.6 km · 5:57/km · HR 135" shoe={{ tag: book.tags[2], options: book.options }} /></section></div>
+            <div id="shoes-card"><ShoesCard b={book} open /></div>
+          </>);
+        })()}
+      </div>
       <div id="v3-today" className="space-y-3">
         {(() => {
           const m = demoRecoveryMetrics();
@@ -172,7 +190,7 @@ export default function Demo() {
             garminRuns: [{ date: "2026-12-07", km: 12 }, { date: "2026-12-08", km: 10 }, { date: "2026-12-09", km: 10 }],
             gym: [{ date: "2026-12-09", title: "Lower", legs: true, heavy: true, done: false }],
             todayGym: { capped: ["Hip thrust"], shortAt30: null }, primerLog: [{ date: "2026-12-04", primer: false }, { date: "2026-12-02", primer: false }],
-            sleepH: [5.4, 5.7], events: [{ date: "2026-12-09", title: "Dinner at Ana's", startMin: 20 * 60 }], races: [], raceShoe: { name: "Adios Pro 4", km: 0 }, bloodsDue: "2026-12-14", weightTrend: { pctPerWeek: -0.7 },
+            sleepH: [5.4, 5.7], events: [{ date: "2026-12-09", title: "Dinner at Ana's", startMin: 20 * 60 }], races: [], shoes: [], bloodsDue: "2026-12-14", weightTrend: { pctPerWeek: -0.7 },
           };
           const all = headsUps(ctx).map((h) => ({ ...h, proposal: h.action?.proposal ? { id: 902, type: h.action.proposal.type, date: "2026-12-09", dedupeKey: `demo:${h.id}`, title: `${h.action.proposal.from} → ${h.action.proposal.to}`, body: h.title, payload: { from: h.action.proposal.from, to: h.action.proposal.to, target: h.action.proposal.to }, status: "pending", runnaDone: false } : null }));
           const m = demoRecoveryMetrics();
