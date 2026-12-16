@@ -3,6 +3,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BackpackTag } from "@/lib/loops/backpack";
 import type { ShortReview } from "@/lib/review/short";
+import type { ShoeTag } from "@/lib/shoes/load";
+import { ShoeChip } from "./shoes";
+
+export type ShoeTags = { tags: Record<number, ShoeTag>; options: { id: string; short: string }[] };
 
 const PARTS = [
   { key: "went", label: "Went well", dot: "bg-good" },
@@ -11,7 +15,7 @@ const PARTS = [
 ] as const;
 
 /** v3 step 6: verdict (serif), stat row (distance, pace, HR, watch RPE/feel), one tip, and "Why?" for the rest. */
-export function RunReview({ r, stats, backpack }: { r: ShortReview; stats?: string | null; backpack?: BackpackTag | null }) {
+export function RunReview({ r, stats, backpack, shoe }: { r: ShortReview; stats?: string | null; backpack?: BackpackTag | null; shoe?: { tag: ShoeTag; options: ShoeTags["options"] } | null }) {
   const router = useRouter();
   const [bag, setBag] = useState(backpack?.on ?? false);
   const [open, setOpen] = useState(false);
@@ -34,6 +38,7 @@ export function RunReview({ r, stats, backpack }: { r: ShortReview; stats?: stri
       {r.tip && <p className="rounded-2xl bg-[var(--fill)] px-3.5 py-2.5 text-sm leading-snug"><span className="eyebrow mr-1.5 !text-[11px]">Tip</span>{r.tip}</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {parts.length > 0 && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-accent text-xs font-medium">{open ? "Hide" : "Why?"}</button>}
+        {shoe && <ShoeChip tag={shoe.tag} options={shoe.options} />}
         {backpack && (
           <button type="button" onClick={flip} aria-pressed={bag} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${bag ? "bg-accent/10 text-accent" : "muted border line"}`}>
             {bag ? "Backpack commute · not right? Tap" : "Ran with a backpack? Tap"}

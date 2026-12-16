@@ -68,6 +68,8 @@ export type RunningDash = {
 };
 
 export type Reviewed = { date: string; title: string; stats: string; review: CoachReview | null;
+  /** The Garmin run reviewed (for the shoe tag). */
+  activityId?: number;
   /** v3: the one-tap backpack tag, on weekday easy runs (on = detected or tagged as a backpack commute). */
   backpack?: BackpackTag | null };
 
@@ -178,7 +180,7 @@ export function buildRunning(today: string, acts: ActivitySummary[], plan: Plann
       const p = plan.find((q) => q.date === date) ?? null;
       const planned = p ? { ...p, easyPaceLimit: p.easyPaceLimit ?? null } : null;
       const stats = [a.distance_km ? `${round1(a.distance_km)} km` : null, a.avg_pace ? a.avg_pace.replace("/km", "") + "/km" : null, a.avg_hr ? `HR ${Math.round(a.avg_hr)}` : null, ...effortCells(a.rpe, a.feel)].filter(Boolean).join(" · ");
-      out = { date, title: (p?.title ?? (a.name ?? "Run").split(" - ").pop()!), stats, backpack: backpackTag(a, date, checkIns[a.id]?.backpack ?? null),
+      out = { date, activityId: a.id, title: (p?.title ?? (a.name ?? "Run").split(" - ").pop()!), stats, backpack: backpackTag(a, date, checkIns[a.id]?.backpack ?? null),
         review: coachReview(a, planned, runKind(a, planned), days.find((x) => x.date === date) ?? null, plan.filter((q) => q.date > date).map((q) => ({ ...q, easyPaceLimit: q.easyPaceLimit ?? null })), comments[date] ?? [], checkIns[a.id] ?? null) };
     }
     reviewed.set(date, out);

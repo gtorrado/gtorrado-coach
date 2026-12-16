@@ -23,7 +23,9 @@ import { getRunObjective } from "@/lib/run-objective";
 import { UpdatedAt } from "@/components/service-worker";
 import { RunCheckInCard } from "@/components/loops";
 import { getFeatures } from "@/lib/features";
-import { runCheckIns, runToCheckIn, shoes } from "@/lib/loops/load";
+import { runCheckIns, runToCheckIn } from "@/lib/loops/load";
+import { shoeBook } from "@/lib/shoes/load";
+import { ShoesCard } from "@/components/shoes";
 import { openQuestions, sessionLoad } from "@/lib/loops/run-checkin";
 import { mondayOf } from "@/lib/weeks";
 import { after } from "next/server";
@@ -40,9 +42,9 @@ export default async function Running({ searchParams }: { searchParams: Promise<
   const { open } = await searchParams;
   // Everything that only needs today's date loads in one round, so a tab switch waits for one batch, not six.
   const today = londonDate();
-  const [d, updated, objective, ft, weekChecks, shoeList, m, snaps, syncedAt] = await Promise.all([
+  const [d, updated, objective, ft, weekChecks, book, m, snaps, syncedAt] = await Promise.all([
     getRunning(), lastSyncLabel(), getRunObjective(), getFeatures(),
-    runCheckIns(mondayOf(today), today).catch(() => []), shoes(today).catch(() => []),
+    runCheckIns(mondayOf(today), today).catch(() => []), shoeBook(today).catch((e) => { console.error("shoes", e); return null; }),
     getMetrics(today), snapshots(PLAN_START, today).catch(() => []), getSetting("calendar_synced_at").catch(() => null),
   ]);
   // A run newer than the last Runna calendar sync: pull the calendar after the page is sent (laps, completed flags),
@@ -76,24 +78,17 @@ export default async function Running({ searchParams }: { searchParams: Promise<
         forecast={null /* U2: the forecast lives in Race forecast below */}
         checkpoint={d.prediction?.checkpoint && !d.prediction.checkpoint.result ? { target: d.prediction.checkpoint.target, daysToGo: d.races.find((r) => r.name.includes("Cascais"))?.daysToGo ?? null } : null} />
 
-      <WeekRunsCard d={d} replies={weekReplies} />
-      {d.lastSession && <LastRunCard s={d.lastSession} today={d.today} replies={reviewReplies} />}
+      <WeekRunsCard d={d} replies={weekReplies} shoes={book} />
+      {d.lastSession && <LastRunCard s={d.lastSession} today={d.today} replies={reviewReplies} shoes={book} />}
       {runCheck && (!runCheck.checkIn || openQuestions(runCheck.checkIn).length > 0) && <RunCheckInCard run={runCheck.run} initial={runCheck.checkIn} />}
-      {(load > 0 || shoeList.some((x) => x.km > 0) || z.easyMin + z.moderateMin + z.hardMin > 0) && (
+      {(load > 0 || z.easyMin + z.moderateMin + z.hardMin > 0) && (
         <section className="card space-y-3">
-          <h2 className="font-semibold">Intensity, load and shoes</h2>
+          <h2 className="font-semibold">Intensity and load</h2>
           <IntensityBar easy={z.easyMin} moderate={z.moderateMin} hard={z.hardMin} band={m.targets.easyShare} />
           {load > 0 && <p className="text-sm">Session load this week: <span className="font-semibold tabular-nums">{load}</span> <span className="muted">(effort × minutes, from {weekChecks.length} check-in{weekChecks.length === 1 ? "" : "s"})</span></p>}
-          <ul className="divide-y divide-[var(--line)] text-sm">
-            {shoeList.map((x) => (
-              <li key={x.shoe.name} className="py-2">
-                <div className="flex justify-between gap-3"><span>{x.shoe.name} <span className="muted text-xs">{x.shoe.role}</span></span><span className={`tabular-nums ${x.state === "retire" ? "text-bad" : x.state === "near" ? "text-warn" : ""}`}>{x.km} km</span></div>
-                {x.note && <p className="text-warn text-xs">{x.note}</p>}
-              </li>
-            ))}
-          </ul>
         </section>
       )}
+      {book && <ShoesCard b={book} open={open === "shoes"} />}
       {(() => {
         const todayRun = d.todayRun && !d.week.some((w) => w.date === d.today && w.done) ? d.todayRun : null;
         return (

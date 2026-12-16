@@ -4,7 +4,7 @@ import { headsUps, RULES, type HeadsUpCtx, type HRun } from "./rules";
 // Mon 7 Dec 2026.
 const base = (p: Partial<HeadsUpCtx> = {}): HeadsUpCtx => ({
   date: "2026-12-07", hour: 7, runs: [], garminRuns: [], gym: [], todayGym: null, primerLog: [], sleepH: [], events: [], races: [],
-  raceShoe: null, bloodsDue: null, weightTrend: null, ...p,
+  shoes: [], bloodsDue: null, weightTrend: null, ...p,
 });
 const run = (p: Partial<HRun>): HRun => ({ date: "2026-12-07", title: "W7 Easy Run", kind: "easy", km: 10, easyPaceLimit: "4:55", paceWork: false, done: false, avgPace: null, repsFast: 0, repsTotal: 0, backpack: false, ...p });
 const ids = (c: HeadsUpCtx) => headsUps(c).map((h) => h.id);
@@ -80,7 +80,8 @@ describe("heads-up rules", () => {
     expect(ids(base({ weightTrend: { pctPerWeek: -0.8 } }))).toContain("weight-drop");
     expect(ids(base({ weightTrend: { pctPerWeek: -0.3 } }))).not.toContain("weight-drop");
     const race = { name: "São Silvestre de Lisboa", short: "São Silvestre", date: "2026-12-26", distanceKm: 10 };
-    expect(ids(base({ date: "2026-12-14", races: [race], raceShoe: { name: "Adios Pro 4", km: 12 } }))).toContain("race-shoe");
+    const shoe = { id: "shoe-debut:2026-12-26", priority: 2, title: "Adios Pro 4 is new for São Silvestre", why: [] };
+    expect(headsUps(base({ date: "2026-12-14", races: [race], shoes: [shoe] })).find((h) => h.id === shoe.id)?.action?.href).toBe("/running?open=shoes#shoes");
     expect(headsUps(base({ date: "2026-12-23", races: [race] }))[0].title).toBe("São Silvestre in 3 days: nothing new from here");
     expect(ids(base({ date: "2026-12-12", bloodsDue: "2026-12-14" }))).toContain("bloods");
     expect(ids(base({ date: "2026-12-07", bloodsDue: "2026-12-14" }))).not.toContain("bloods");

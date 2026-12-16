@@ -51,11 +51,13 @@ describe("decision pushes", () => {
   });
 });
 
-import { matchShoe } from "./loops/load";
+import { matchPair } from "./shoes/load";
+import { DEFAULT_PAIRS } from "./shoes/rotation";
 describe("shoe from Garmin gear", () => {
   it("matches the rotation by name", () => {
-    expect(matchShoe(["ASICS Novablast 6"])).toBe("Novablast 6");
-    expect(matchShoe(["Saucony Endorphin Speed 5"])).toBe("Endorphin Speed 5");
-    expect(matchShoe(["Old trail shoes"])).toBeNull();
+    expect(matchPair(["ASICS Novablast 6"], DEFAULT_PAIRS)).toBe("novablast6");
+    expect(matchPair(["Saucony Endorphin Speed 5"], DEFAULT_PAIRS)).toBe("speed5");
+    expect(matchPair(["Endorphin Azura"], DEFAULT_PAIRS)).toBe("azura");
+    expect(matchPair(["Old trail shoes"], DEFAULT_PAIRS)).toBeNull();
   });
 });

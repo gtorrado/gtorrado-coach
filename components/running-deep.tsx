@@ -3,7 +3,7 @@ import type { Prediction } from "@/lib/predict";
 import { raceWeekTips, type TuneUp } from "@/lib/races";
 import type { RunningDash } from "@/lib/dash/running";
 import { addDays } from "@/lib/dates";
-import { RunReview } from "./run-review";
+import { RunReview, type ShoeTags } from "./run-review";
 import { shortReview } from "@/lib/review/short";
 import { Fold } from "./fold";
 import { NoteItem, type ReplyView } from "./notes";
@@ -212,9 +212,10 @@ export function PacesCard({ p }: { p: Prediction }) {
 }
 
 const addDay = (d: string) => addDays(d, 1);
+const shoeFor = (s: ShoeTags | null | undefined, id: number | undefined) => (s && id && s.tags[id] ? { tag: s.tags[id], options: s.options } : null);
 const dayShort = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 
-export function WeekRunsCard({ d, replies = {} }: { d: RunningDash; replies?: Record<string, ReplyView[]> }) {
+export function WeekRunsCard({ d, replies = {}, shoes }: { d: RunningDash; replies?: Record<string, ReplyView[]>; shoes?: ShoeTags | null }) {
   return (
     <Fold title={`Week ${d.planWeek}`} preview={`${d.thisWeek.km} of ${d.thisWeek.plannedKm} km · ${d.thisWeek.done} of ${d.thisWeek.planned} runs done${d.thisWeek.missed.length ? ` · ${d.thisWeek.missed.length} missed` : ""}`}>
       {d.weekShape && <p className="muted text-sm leading-relaxed">{d.weekShape}</p>}
@@ -241,7 +242,7 @@ export function WeekRunsCard({ d, replies = {} }: { d: RunningDash; replies?: Re
                   <span className="muted -ml-1 text-base leading-none transition-transform group-open:rotate-90" aria-hidden>›</span>
                 </summary>
                 <div className="space-y-3 px-3 pt-1 pb-3">
-                  {r.session.review ? <RunReview r={shortReview(r.session.review)} stats={r.session.stats} backpack={r.session.backpack} /> : <p className="muted text-sm">No review for this one yet.</p>}
+                  {r.session.review ? <RunReview r={shortReview(r.session.review)} stats={r.session.stats} backpack={r.session.backpack} shoe={shoeFor(shoes, r.session.activityId)} /> : <p className="muted text-sm">No review for this one yet.</p>}
                   <div className="border-t border-[var(--line)] pt-3">
                     <ul><NoteItem date={r.date} replies={replies[r.date] ?? []}
                       note={{ code: "session-review", level: "info", text: (replies[r.date] ?? []).length ? "Your comments on this session" : "Does this review match how it felt? Tell the coach: heat, fatigue, a niggle, a watch glitch…" }} /></ul>
@@ -258,14 +259,14 @@ export function WeekRunsCard({ d, replies = {} }: { d: RunningDash; replies?: Re
   );
 }
 
-export function LastRunCard({ s, today, replies = [] }: { s: NonNullable<RunningDash["lastSession"]>; today: string; replies?: ReplyView[] }) {
+export function LastRunCard({ s, today, replies = [], shoes }: { s: NonNullable<RunningDash["lastSession"]>; today: string; replies?: ReplyView[]; shoes?: ShoeTags | null }) {
   const when = s.date === today ? "Today" : dayShort(s.date);
   return (
     <Fold title="Last session" right={when} preview={`${s.title}${s.review ? ` · ${s.review.headline}` : ""}`}>
       <div>
         <div className="font-semibold">{s.title}</div>
       </div>
-      {s.review ? <RunReview r={shortReview(s.review)} stats={s.stats} backpack={s.backpack} /> : <p className="muted text-sm">No review for this one yet.</p>}
+      {s.review ? <RunReview r={shortReview(s.review)} stats={s.stats} backpack={s.backpack} shoe={shoeFor(shoes, s.activityId)} /> : <p className="muted text-sm">No review for this one yet.</p>}
       <div className="border-t border-[var(--line)] pt-3">
         <ul><NoteItem date={s.date} replies={replies}
           note={{ code: "session-review", level: "info", text: replies.length ? "Your comments on this session" : "Does this review match how it felt? Tell the coach: heat, fatigue, a niggle, a watch glitch…" }} /></ul>
