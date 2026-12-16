@@ -266,36 +266,3 @@ export function shoeAlerts(s: { today: string; status: PairStatus[]; raceShoes: 
   }
   return out;
 }
-
-// ---------- Super shoe test ----------
-
-export type TestRow = { date: string; pair: string; pace: string; hr: number | null; power: number | null; gct: number | null; effort: number | null; logged?: boolean };
-
-/** GT's reference sessions (final kilometre of the same marathon-pace tempo). */
-export const TEST_SEED: TestRow[] = [
-  { date: "2026-11-18", pair: "speed5", pace: "3:56", hr: 187, power: 452, gct: 237, effort: 8, logged: true },
-  { date: "2026-11-23", pair: "speed5", pace: "3:57", hr: 186, power: 439, gct: 236, effort: 8, logged: true },
-  { date: "2026-11-30", pair: "speed5", pace: "3:53", hr: 186, power: 463, gct: 230, effort: 8, logged: true },
-  { date: "2026-12-16", pair: "adios4", pace: "3:57", hr: 183, power: 443, gct: 226, effort: 7, logged: true },
-];
-
-const sec = (p: string) => { const m = p.match(/(\d+):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-const mean = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-
-/** One line per super shoe against the Speed 5 average at about the same pace (within 5 s/km). */
-export function testVerdict(rows: TestRow[], pairs: Pair[]): string[] {
-  const base = rows.filter((r) => r.pair === "speed5");
-  if (!base.length) return [];
-  const bPace = mean(base.map((r) => sec(r.pace)));
-  const short = (id: string) => pairs.find((p) => p.id === id)?.short ?? id;
-  const out: string[] = [];
-  for (const id of [...new Set(rows.filter((r) => r.pair !== "speed5").map((r) => r.pair))]) {
-    const xs = rows.filter((r) => r.pair === id && bPace != null && Math.abs((sec(r.pace) ?? 0) - bPace) <= 5);
-    if (!xs.length) continue;
-    const d = (k: "hr" | "power" | "gct" | "effort") => { const a = mean(xs.map((r) => r[k])), b = mean(base.map((r) => r[k])); return a != null && b != null ? Math.round(a - b) : null; };
-    const s = (n: number | null, unit: string) => (n == null ? null : `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}${unit}`);
-    const parts = [s(d("hr"), " bpm"), s(d("power"), " W"), s(d("gct"), " ms contact"), s(d("effort"), " effort")].filter(Boolean);
-    out.push(`${short(id)} (${xs.length} run${xs.length > 1 ? "s" : ""}): ${parts.join(", ")} vs the Speed 5 at the same pace.`);
-  }
-  return out;
-}

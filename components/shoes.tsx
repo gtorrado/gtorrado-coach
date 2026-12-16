@@ -41,7 +41,7 @@ export function ShoeChip({ tag, options }: { tag: ShoeTag; options: { id: string
   );
 }
 
-/** Running → Shoes: km per pair against its limits, order/new pair/retire, race shoes, and the super-shoe test. */
+/** Running → Shoes: km per pair against its limits, and order / new pair / retire. */
 export function ShoesCard({ b, open = false }: { b: ShoeBook; open?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,8 +55,6 @@ export function ShoesCard({ b, open = false }: { b: ShoeBook; open?: boolean }) 
   const live = b.status.filter((x) => x.state !== "retired");
   const flagged = live.filter((x) => x.state === "warn" || x.state === "retire" || (x.warnOn && !x.pair.ordered && !b.pairs.some((p) => p.replaces === x.pair.id) && x.warnOn <= addDays(b.today, ORDER_LEAD_DAYS)));
   const preview = flagged.length ? flagged.map((x) => `${x.pair.short} ${x.km} km`).join(" · ") + " · order soon" : live.filter((x) => x.km > 0).map((x) => `${x.pair.short} ${x.km}`).join(" · ");
-  const supers = b.pairs.filter((p) => p.role === "super" || p.role === "speed").filter((p) => live.some((x) => x.pair.id === p.id));
-  const races = b.races.filter((r) => r.date >= b.today).slice(0, 3);
   return (
     <Fold title="Shoes" id="shoes" open={open} preview={preview}>
       <ul className="divide-y divide-[var(--line)]">
@@ -107,52 +105,7 @@ export function ShoesCard({ b, open = false }: { b: ShoeBook; open?: boolean }) 
         })}
       </ul>
 
-      {races.length > 0 && (
-        <div className="space-y-2 border-t border-[var(--line)] pt-3">
-          <h3 className="text-sm font-semibold">Race shoes</h3>
-          {races.map((r) => {
-            const cur = b.raceShoes[r.name] ?? "";
-            return (
-              <div key={r.name} className="space-y-1.5">
-                <div className="flex justify-between text-xs"><span className="font-medium">{r.short}</span><span className="muted">{dayFmt(r.date)}</span></div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[...supers.map((p) => [p.id, p.short] as const), ["", "Not decided"] as const].map(([id, label]) => (
-                    <button key={id || "none"} type="button" disabled={busy !== null} aria-pressed={cur === id}
-                      onClick={() => cur !== id && act(`race${r.name}`, { action: "race", race: r.name, pair: id })}
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${cur === id ? "bg-accent/10 text-accent" : "border line"}`}>{label}</button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
-      <details className="group border-t border-[var(--line)] pt-3">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold">
-          Super shoe test<span className="muted text-base leading-none transition-transform group-open:rotate-90" aria-hidden>›</span>
-        </summary>
-        <div className="mt-2 space-y-2">
-          <p className="muted text-xs leading-relaxed">Final kilometre of the same marathon-pace tempo in each shoe.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs tabular-nums">
-              <thead className="muted text-left"><tr><th className="py-1 font-medium">Date</th><th className="font-medium">Shoe</th><th className="font-medium">Pace</th><th className="font-medium">HR</th><th className="font-medium">W</th><th className="font-medium">GCT</th><th className="font-medium">RPE</th></tr></thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {b.test.map((t) => (
-                  <tr key={t.date + t.pair}><td className="py-1.5">{fmt(t.date)}</td><td>{b.pairs.find((p) => p.id === t.pair)?.short ?? t.pair}</td><td>{t.pace}</td><td>{t.hr ?? "–"}</td><td>{t.power ?? "–"}</td><td>{t.gct ?? "–"}</td><td>{t.effort ?? "–"}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {b.verdict.map((v) => <p key={v} className="text-sm">{v}</p>)}
-          <ul className="muted list-disc space-y-1 pl-4 text-xs leading-relaxed">
-            {!b.test.some((t) => t.pair === "alphafly3") && <li>Next: the same session in the Alphafly 3, in similar weather. Tag it in the run review.</li>}
-            <li>One session is confounded by temperature, pacing and fatigue: read the gap as a hint, not proof.</li>
-            <li>Watch for right-knee drift, ankle wobble, toe pinch, heel slip and foam going squashy when tired.</li>
-            <li>Keep the more stable, comfortable shoe for race pace and race day. Fallback: Endorphin Pro 5.</li>
-          </ul>
-        </div>
-      </details>
     </Fold>
   );
 }

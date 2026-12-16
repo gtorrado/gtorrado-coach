@@ -10,6 +10,7 @@ import { addDays } from "@/lib/dates";
 import { getRaces } from "@/lib/races";
 import { bodyEntries, reviewCheckIns } from "@/lib/loops/load";
 import { shoeBook } from "@/lib/shoes/load";
+import { getFeatures } from "@/lib/features";
 import { bodyTrend, weeklyPct } from "@/lib/loops/body";
 import { getBloods } from "@/lib/food/load";
 import { fitToTime } from "@/lib/workout-time";
@@ -47,7 +48,8 @@ export async function headsUpContext(today: string, hour: number, plan: Strength
     daySummaries(addDays(today, -2), today).catch(() => []),
     db().select().from(schema.calendarEvents).where(and(inArray(schema.calendarEvents.calendar, ["primary"]), gte(schema.calendarEvents.startDate, today), lte(schema.calendarEvents.startDate, addDays(today, 1)))).catch(() => []),
     getRaces(today).catch(() => []),
-    shoeBook(today).catch(() => null),
+    // GT, 16 Dec: no shoe cards on Today (Settings → Hidden features brings them back); the Shoes card on Running has it all.
+    getFeatures().then((f) => (f.shoeHeadsUps ? shoeBook(today) : null)).catch(() => null),
     getBloods().catch(() => null),
     bodyEntries(today).catch(() => []),
   ]);

@@ -1,5 +1,5 @@
 /** Shoe log fixtures for /demo (DEMO_MODE=1 only): Wed 16 Dec 2026, GT's log, and a Runna-like plan to London. */
-import { DEFAULT_PAIRS, TEST_SEED, assignShoes, pairStatus, shoeAlerts, testVerdict, type SRun } from "../shoes/rotation";
+import { DEFAULT_PAIRS, assignShoes, pairStatus, shoeAlerts, type SRun } from "../shoes/rotation";
 import type { ShoeBook } from "../shoes/load";
 
 export function demoShoeBook(raceShoes: Record<string, string> = {}): ShoeBook {
@@ -33,6 +33,5 @@ export function demoShoeBook(raceShoes: Record<string, string> = {}): ShoeBook {
     today, pairs: DEFAULT_PAIRS, status, raceShoes, races, tags,
     options: status.map((x) => ({ id: x.pair.id, short: x.pair.short })),
     alerts: shoeAlerts({ today, status, raceShoes, races, todayRun: null }),
-    test: TEST_SEED, verdict: testVerdict(TEST_SEED, DEFAULT_PAIRS),
   };
 }

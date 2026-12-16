@@ -11,8 +11,8 @@ import { getRaces } from "../races";
 import { EMPTY_RUN_CHECKIN, type RunCheckIn } from "../loops/run-checkin";
 import { km as distKm, type Pt } from "../loops/backpack";
 import {
-  DEFAULT_PAIRS, LOG_DATE, TEST_SEED, assignShoes, pairStatus, runKind, shoeAlerts, testVerdict,
-  type Assigned, type Pair, type PairStatus, type RunKind, type ShoeAlert, type SRun, type TestRow,
+  DEFAULT_PAIRS, assignShoes, pairStatus, runKind, shoeAlerts,
+  type Pair, type PairStatus, type RunKind, type ShoeAlert, type SRun,
 } from "./rotation";
 
 const KEY = "shoes_v1";
@@ -59,7 +59,6 @@ export type ShoeBook = {
   /** Pairs GT can pick in a review (not retired). */
   options: { id: string; short: string }[];
   alerts: ShoeAlert[];
-  test: TestRow[]; verdict: string[];
 };
 
 export const shoeBook = cache(async (today: string): Promise<ShoeBook> => {
@@ -101,36 +100,12 @@ export const shoeBook = cache(async (today: string): Promise<ShoeBook> => {
   const tags: Record<number, ShoeTag> = {};
   for (const r of done) { const a = assigned.get(r.id); if (a) tags[r.id] = { activityId: r.id, date: r.date, pair: a.pair, short: short.get(a.pair) ?? a.pair, assumed: a.assumed, why: a.why }; }
   const tr = plan.find((r) => r.date === today && !r.completed);
-  const test = await testRows(done, assigned, pairs).catch(() => TEST_SEED);
   return {
     today, pairs, status, raceShoes, races: races.map((r) => ({ name: r.name, short: r.short, date: r.date, distanceKm: r.distanceKm })), tags,
     options: status.filter((x) => x.state !== "retired").map((x) => ({ id: x.pair.id, short: x.pair.short })),
     alerts: shoeAlerts({ today, status, raceShoes, races, todayRun: tr ? { kind: runKind(tr.kind, tr.title), pace: pace(tr) } : null }),
-    test, verdict: testVerdict(test, pairs),
   };
 });
-
-/**
- * The super-shoe test: GT's logged reference sessions, plus every tempo after the log date run in a super shoe
- * (final active kilometre's pace, heart rate and power; the run's ground contact time and watch effort).
- */
-async function testRows(done: SRun[], a: Map<number, Assigned>, pairs: Pair[]): Promise<TestRow[]> {
-  const sup = new Set(pairs.filter((p) => p.role === "super").map((p) => p.id));
-  const ids = done.filter((r) => r.date > LOG_DATE && r.kind === "tempo" && sup.has(a.get(r.id)?.pair ?? "")).map((r) => r.id);
-  if (!ids.length) return TEST_SEED;
-  const s = sql();
-  type Lap = { pace?: string; avg_hr?: number; avg_power_w?: number; intensity?: string; distance_km?: number };
-  const rows = await s<{ id: number; start_local: string; laps: Lap[] | null; extra: Record<string, number> | null }[]>`
-    SELECT id, start_local, details->'laps' AS laps, details->'extra_metrics' AS extra FROM ${s(GARMIN)}.activities WHERE id IN ${s(ids)}`;
-  const auto = rows.flatMap((r) => {
-    const last = (r.laps ?? []).filter((l) => l.intensity === "ACTIVE" && (l.distance_km ?? 0) >= 0.9).at(-1);
-    if (!last?.pace) return [];
-    const x = r.extra ?? {};
-    return [{ date: r.start_local.slice(0, 10), pair: a.get(Number(r.id))!.pair, pace: last.pace.replace("/km", ""), hr: last.avg_hr ?? null, power: last.avg_power_w ?? null,
-      gct: x.ground_contact_ms != null ? Math.round(x.ground_contact_ms) : null, effort: x.perceived_effort_rpe_1_10 ?? null }];
-  });
-  return [...TEST_SEED, ...auto].sort((x, y) => x.date.localeCompare(y.date));
-}
 
 /** GT's one-tap correction in a run review. Kept on the run's check-in row, like the backpack tag. */
 export async function tagShoe(activityId: number, date: string, pair: string) {

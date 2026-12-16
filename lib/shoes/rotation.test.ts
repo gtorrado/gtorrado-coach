@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PAIRS, assignShoes, pairStatus, runKind, shoeAlerts, testVerdict, TEST_SEED, type SRun } from "./rotation";
+import { DEFAULT_PAIRS, assignShoes, pairStatus, runKind, shoeAlerts, type SRun } from "./rotation";
 
 let n = 0;
 const r = (date: string, kind: SRun["kind"], p: Partial<SRun> = {}): SRun => ({ id: ++n, date, km: 12, kind, travel: false, pace: kind === "tempo", stated: null, longTomorrow: false, ...p });
@@ -84,11 +84,5 @@ describe("km, projections and heads-ups", () => {
   it("weeks 11-13: marathon-pace work in the race shoe", () => {
     const a = shoeAlerts({ today: "2027-01-06", status: st, raceShoes: {}, races: [], todayRun: { kind: "tempo", pace: true } });
     expect(a.find((x) => x.id === "shoe-mp-block")?.title).toMatch(/Adios Pro 4 or Alphafly 3/);
-  });
-});
-
-describe("super shoe test", () => {
-  it("compares the Adios to the Speed 5 at the same pace", () => {
-    expect(testVerdict(TEST_SEED, DEFAULT_PAIRS)[0]).toBe("Adios Pro 4 (1 run): −3 bpm, −8 W, −8 ms contact, −1 effort vs the Speed 5 at the same pace.");
   });
 });
